@@ -1,5 +1,5 @@
 
-import ComponentAdapter from '@/components/adapter/componentAdapter';
+import ComponentAdapter, { type ContentBlock } from '@/components/adapter/componentAdapter';
 import { getPage } from '@/lib/requests/web_page';
 import type { Metadata } from 'next';
 
@@ -35,10 +35,9 @@ export default async function Page() {
 
   return (
     <main>
-      {contentPage.map((block: any, index: number) => (
+      {contentPage.map((block: ContentBlock, index: number) => (
         <ComponentAdapter
           key={index}
-          typename={block.__typename}
           data={block}
         />
       ))}

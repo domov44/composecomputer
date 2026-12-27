@@ -1,6 +1,6 @@
 
 import { fetchAPI } from "../fetchAPI";
-import { BLOCK_SECTION_TEXT_TEXT } from "./block/fragments";
+import { BLOCK_HERO_MODEL, BLOCK_SECTION_TEXT_TEXT } from "./block/fragments";
 
 export async function getAllPagesWithSlug() {
   const data = await fetchAPI(`
@@ -36,8 +36,8 @@ export async function getPreviewPage(id: string | number, idType: string = "DATA
 }
 
 
-export async function getPage(slug: string, preview = false, previewData?: any) {
-  const pagePreview = preview && previewData?.page;
+export async function getPage(slug: string, preview = false, previewData?: { page?: { id: number; slug: string; status: string } }) {
+  const pagePreview = preview ? previewData?.page : undefined;
 
   const isId = Number.isInteger(Number(slug));
   const isSamePage = isId
@@ -64,6 +64,8 @@ export async function getPage(slug: string, preview = false, previewData?: any) 
         }
         blocks {
           content {
+            __typename
+            ${BLOCK_HERO_MODEL}
             ${BLOCK_SECTION_TEXT_TEXT}
           }
         }
@@ -82,11 +84,7 @@ export async function getPage(slug: string, preview = false, previewData?: any) 
     },
   );
 
-  if (isDraft) data.page.slug = pagePreview.id;
-console.log(
-  'FULL PAGE:',
-  JSON.stringify(data?.page, null, 2)
-);
+  if (isDraft && data.page) data.page.slug = pagePreview.id;
 
   return data;
 }
