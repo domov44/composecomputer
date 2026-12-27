@@ -8,6 +8,9 @@ const PLACE = {cx:.28, hy:.72, h:.55, z:9};
    seconds: length of a day, start: angle at load (0 is sunrise), idle: ms without a pointer before the cycle resumes */
 const CYCLE = {seconds:60, start:.3, idle:5000, width:.42, noon:.5, midnight:.25};
 
+/* The camera slides with the pointer without turning, so near things move more than far ones while the horizon
+   and the sun stay put. x and y: reach in scene units, copy: reach of the text in px, ease: higher is snappier */
+const PARALLAX = {x:.24, y:.07, copy:8, ease:3};
 /* maxPixels: about a 15" Retina screen, larger ones render at that size and upscale.
    slow: ms per frame above which the resolution drops step by step, never below half */
 const QUALITY = {maxPixels:5.2e6, slow:22, step:.8, min:.5, frames:45};
@@ -368,13 +371,14 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     for (const q of ink) { const c = q.getBoundingClientRect(), d = Math.hypot(Math.max(c.left - x, 0, x - c.right), Math.max(c.top - y, 0, y - c.bottom)) / H, on = d < .13 && day > .5; q.toggleAttribute('data-backlit', on); if (on) near = Math.max(near, 1 - d / .13); }
     return near;
   }
+  const view = {x:0, y:0}, copy = ink[0]?.parentElement;
   const horizon = () => W <= 800 ? .8 : PLACE.hy;
   function draw() {
     /* shadows and the ray mask change slowly: refresh them on alternate frames */
     const even = tick++ % 2 === 0; if (even || stale) R.shadowMap.needsUpdate = true;
-    const p = PLACE, o = w.o, small = W <= 800, cx = small ? .5 : p.cx, hy = horizon(), z = small ? p.z * 1.32 : p.z, t = time;
+    const p = PLACE, o = w.o, small = W <= 800, cx = small ? .5 : p.cx, camX = view.x * PARALLAX.x, camY = p.h - view.y * PARALLAX.y, hy = horizon(), z = small ? p.z * 1.32 : p.z, t = time;
     /* fixed camera */
-    const vis = 2 * z * Math.tan(17 * PI / 180); cam.aspect = W / H; cam.position.set(0, p.h, z); cam.rotation.set(0,0,0); cam.setViewOffset(W, H, (.5 - cx) * W, (.5 - hy) * H, W, H); cam.updateMatrixWorld(); w.dome.position.copy(cam.position);
+    const vis = 2 * z * Math.tan(17 * PI / 180); cam.aspect = W / H; cam.position.set(camX, camY, z); cam.rotation.set(0,0,0); cam.setViewOffset(W, H, (.5 - cx) * W, (.5 - hy) * H, W, H); cam.updateMatrixWorld(); w.dome.position.copy(cam.position);
     /* sun: exactly under the pointer */
     const sx = sun.x, sy = sun.y, dx = (sx - cx) * vis * W / H / z, dy = (hy - sy) * vis / z, e = (hy - sy) / hy;
     const k = step(.02,.62,e), night = 1 - step(-.13,.03,e), day = 1 - night, dir = V(dx,dy,-1).normalize();
@@ -391,14 +395,14 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     w.beamU.a.value = night * breathe; for (const [m, x] of w.lamps) m.emissiveIntensity = night * x;
     spin.setFromAxisAngle(AXIS, -t * .6); for (const [fan, rest] of w.fans) fan.quaternion.copy(rest).multiply(spin); for (const f of w.tick) f(t);
     /* lens glare, hidden when the sun is behind the card */
-    const X = dx * z, Y = p.h + dy * z, top = o.base + 3, hid = step(.95,.6,Math.abs(X)) * step(top + .15, top - .15, Y); w.s.add(flare); flare.position.set(X, Y, 0); flare.scale.setScalar(vis * .62); const near = backlit(day); flare.material.uniforms.a.value = (1 - near * .3) * S.vis.value * (1 - hid * .93) * mix(.7,.32,k) * .62; flare.material.uniforms.c.value.copy(S.sc.value);
+    const X = camX + dx * z, Y = camY + dy * z, top = o.base + 3, hid = step(.95,.6,Math.abs(X)) * step(top + .15, top - .15, Y); w.s.add(flare); flare.position.set(X, Y, 0); flare.scale.setScalar(vis * .62); const near = backlit(day); flare.material.uniforms.a.value = (1 - near * .3) * S.vis.value * (1 - hid * .93) * mix(.7,.32,k) * .62; flare.material.uniforms.c.value.copy(S.sc.value);
     /* the glitter path stays right under the sun, and turns brighter and whiter as it touches the horizon */
     const low = 1 - step(0, .3, e);
     w.gu.sunU.value.set(sx, day * S.vis.value * (1 - hid) * (mix(.95, .4, k) + low * 2)); w.gu.sunC.value.copy(S.sc.value).lerp(A.set(0xffe6c4), low * .85);
     if (!even || stale) castMask(w); stale = false; w.gu.sunY.value = 1 - sy; rayU.sun.value.set(sx, 1 - sy); rayU.asp.value = W/H; rayU.h.value = hid * day * S.vis.value * mix(1, .78, k); rayU.a.value = day * S.vis.value * mix(1, mix(.28,.42,hid), k); rayU.c.value.copy(S.sc.value);
     /* mirror: same view from below the surface */
     { const d = R.getDrawingBufferSize(new T.Vector2()), q = phone ? .5 : .75, a = Math.round(d.x*q), b = Math.round(d.y*q); if (rt.width !== a || rt.height !== b) rt.setSize(a, b);
-      cam2.fov = cam.fov; cam2.aspect = W / H; cam2.position.set(0, -p.h, z); cam2.setViewOffset(W, H, (.5 - cx) * W, -(.5 - hy) * H, W, H); cam2.updateMatrixWorld(); aboveWater(cam2, p.h); w.gu.mir.value = null; w.ground.visible = false; R.setRenderTarget(rt); R.clear(); R.render(w.s, cam2); R.setRenderTarget(null); w.ground.visible = true; w.gu.mir.value = rt.texture; w.gu.res.value.copy(d); }
+      cam2.fov = cam.fov; cam2.aspect = W / H; cam2.position.set(camX, -camY, z); cam2.setViewOffset(W, H, (.5 - cx) * W, -(.5 - hy) * H, W, H); cam2.updateMatrixWorld(); aboveWater(cam2, camY); w.gu.mir.value = null; w.ground.visible = false; R.setRenderTarget(rt); R.clear(); R.render(w.s, cam2); R.setRenderTarget(null); w.ground.visible = true; w.gu.mir.value = rt.texture; w.gu.res.value.copy(d); }
     w.gu.gt.value = t; R.render(w.s, cam);
     if (rayU.a.value > .01) castRays();
   }
@@ -437,6 +441,9 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     }
     if (!sun.live) { sun.angle += dt * 2 * PI / CYCLE.seconds; orbit(); }
     const k = 1 - Math.exp(-dt * (sun.live ? 7 : 1)); sun.x += (sun.tx - sun.x) * k; sun.y += (sun.ty - sun.y) * k;
+    /* -1 to 1 from edge to edge, back to the centre once the day cycle takes over */
+    const ease = 1 - Math.exp(-dt * PARALLAX.ease); view.x += ((sun.live ? sun.tx * 2 - 1 : 0) - view.x) * ease; view.y += ((sun.live ? sun.ty * 2 - 1 : 0) - view.y) * ease;
+    if (copy) copy.style.translate = `${(-view.x * PARALLAX.copy).toFixed(2)}px ${(-view.y * PARALLAX.copy / 2).toFixed(2)}px`;
     try { draw(); } catch (error) { onError(error); return; }
     if (visible && !signal.aborted) frame = requestAnimationFrame(loop);
   }
