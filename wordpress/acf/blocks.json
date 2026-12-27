@@ -133,6 +133,28 @@
                 }
               },
               {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": false,
+                "default_value": "Drag to rotate",
+                "graphql_field_name": "rotationHint",
+                "instructions": "Texte affiché sous le modèle 3D.",
+                "key": "field_694f0ca213a48",
+                "label": "Indication de rotation",
+                "maxlength": 80,
+                "name": "rotation_hint",
+                "placeholder": "",
+                "prepend": "",
+                "required": 0,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
                 "aria-label": "",
                 "conditional_logic": false,
                 "default_value": 0,
