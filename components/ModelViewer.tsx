@@ -14,28 +14,21 @@ export default function ModelViewer({ model, hero = false }: Props) {
     getCameraOrbit?: () => { theta: number; phi: number };
   }>(null);
   const [failed, setFailed] = useState(false);
-  const [rotating, setRotating] = useState(false);
 
   useEffect(() => {
     const element = viewer.current;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const updateRotation = () => setRotating(!hero && !motion.matches);
     const onError = () => setFailed(true);
-    updateRotation();
-    motion.addEventListener("change", updateRotation);
     element?.addEventListener("error", onError);
     return () => {
-      motion.removeEventListener("change", updateRotation);
       element?.removeEventListener("error", onError);
     };
-  }, [hero]);
+  }, []);
 
   useEffect(() => {
     const element = viewer.current;
     const section = element?.closest("section");
     if (!hero || !element || !section || failed) return;
 
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let anchor: { theta: number; phi: number; x: number; y: number } | null = null;
     let x = 0;
@@ -59,13 +52,13 @@ export default function ModelViewer({ model, hero = false }: Props) {
     };
 
     const move = (event: PointerEvent) => {
-      if (motion.matches || event.buttons || event.pointerType !== "mouse") return;
+      if (event.buttons || event.pointerType !== "mouse") return;
       ({ x, y } = position(event));
       if (!frame) frame = requestAnimationFrame(render);
     };
 
-    function reset(event: Event) {
-      if (event instanceof PointerEvent && event.pointerType !== "mouse") return;
+    function reset(event: PointerEvent) {
+      if (event.pointerType !== "mouse") return;
       anchor = null;
       cancelAnimationFrame(frame);
       x = y = 0;
@@ -80,7 +73,7 @@ export default function ModelViewer({ model, hero = false }: Props) {
 
     // Resume parallax around the angle chosen by dragging, without snapping back.
     const release = (event: PointerEvent) => {
-      if (motion.matches || event.pointerType !== "mouse") return;
+      if (event.pointerType !== "mouse") return;
       const orbit = element.getCameraOrbit?.();
       if (!orbit) return;
       anchor = {
@@ -94,14 +87,12 @@ export default function ModelViewer({ model, hero = false }: Props) {
     section.addEventListener("pointerleave", reset);
     element.addEventListener("pointerdown", start);
     element.addEventListener("pointerup", release);
-    motion.addEventListener("change", reset);
     return () => {
       cancelAnimationFrame(frame);
       section.removeEventListener("pointermove", move);
       section.removeEventListener("pointerleave", reset);
       element.removeEventListener("pointerdown", start);
       element.removeEventListener("pointerup", release);
-      motion.removeEventListener("change", reset);
     };
   }, [hero, failed]);
 
@@ -123,11 +114,14 @@ export default function ModelViewer({ model, hero = false }: Props) {
         "camera-controls": true,
         "touch-action": "pan-y",
         "shadow-intensity": hero ? "0" : "0.7",
-        exposure: hero ? "1.18" : "1",
+        "environment-image": hero ? "/studio-strip.hdr" : undefined,
+        exposure: hero ? "1.15" : "1",
         "interaction-prompt": hero ? "none" : "auto",
-        "auto-rotate": rotating || undefined,
+        "auto-rotate": hero ? undefined : true,
         "rotation-per-second": hero ? undefined : "18deg",
         "camera-orbit": hero ? "-20deg 73deg auto" : undefined,
+        "disable-tap": hero || undefined,
+        "disable-pan": hero || undefined,
         "disable-zoom": hero || undefined,
         style: hero ? undefined : { display: "block", width: "100%", height: "min(68vh, 620px)" },
       })}
