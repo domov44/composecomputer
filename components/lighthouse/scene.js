@@ -18,9 +18,9 @@ function disposeObjects(root) {
 }
 
 /**
- * @param {{canvas: HTMLCanvasElement, hero: HTMLElement, src: string, signal: AbortSignal, paused: boolean, onError: (error: unknown) => void}} options
+ * @param {{canvas: HTMLCanvasElement, hero: HTMLElement, src: string, signal: AbortSignal, onError: (error: unknown) => void}} options
  */
-export async function mountLighthouse({canvas, hero, src, signal, paused, onError}) {
+export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   const {scene: model} = await new GLTFLoader().loadAsync(src);
   if (signal.aborted) { disposeObjects(model); return; }
   const targets = [], ink = hero.querySelectorAll('[data-ink]');
@@ -349,12 +349,12 @@ export async function mountLighthouse({canvas, hero, src, signal, paused, onErro
   function wake() { if (!frame && visible && !signal.aborted) { last = performance.now(); frame = requestAnimationFrame(loop); } }
   function loop(now) {
     frame = 0; const dt = Math.max(0, Math.min((now - last) / 1000, .05)); last = now;
-    if (!paused) time += dt;
+    time += dt;
     /* without a pointer, a day slowly goes by */
-    if (!sun.live && !paused) { const a = time * .1; sun.tx = PLACE.sun[0] + Math.sin(a) * .16; sun.ty = PLACE.sun[1] - Math.sin(a * .8) * .08; }
+    if (!sun.live) { const a = time * .1; sun.tx = PLACE.sun[0] + Math.sin(a) * .16; sun.ty = PLACE.sun[1] - Math.sin(a * .8) * .08; }
     const k = 1 - Math.exp(-dt * 7); sun.x += (sun.tx - sun.x) * k; sun.y += (sun.ty - sun.y) * k;
     try { draw(); } catch (error) { onError(error); return; }
-    if (visible && !signal.aborted && (!paused || Math.hypot(sun.tx - sun.x, sun.ty - sun.y) > .0005)) frame = requestAnimationFrame(loop);
+    if (visible && !signal.aborted) frame = requestAnimationFrame(loop);
   }
   const resize = new ResizeObserver(() => { size(); draw(); wake(); });
   /* sections follow the hero on the page: stop rendering once it is scrolled away */
@@ -367,5 +367,4 @@ export async function mountLighthouse({canvas, hero, src, signal, paused, onErro
   }, {once:true});
   hero.addEventListener('pointermove', aim, {signal}); hero.addEventListener('pointerdown', aim, {signal});
   size(); resize.observe(hero); visibility.observe(hero);
-  return {setPaused(value) { paused = value; wake(); }};
 }
