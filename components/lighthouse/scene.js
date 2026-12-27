@@ -1,11 +1,52 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /* cx: tower position (share of width), hy: horizon line, h and z: camera */
 const PLACE = {cx:.28, hy:.72, h:.55, z:9};
 /* Without a pointer the sun runs a full day: it rises on the left, sets on the right, then passes under the horizon.
    seconds: length of a day, start: angle at load (0 is sunrise), idle: ms without a pointer before the cycle resumes */
 const CYCLE = {seconds:60, start:.3, idle:5000, width:.42, noon:.5, midnight:.25};
+
+/* maxPixels: about a 15" Retina screen, larger ones render at that size and upscale.
+   slow: ms per frame above which the resolution drops step by step, never below half */
+const QUALITY = {maxPixels:5.2e6, slow:22, step:.8, min:.5, frames:45};
+
+/**
+ * Merge meshes that never move relative to `root` into one mesh per material, to save draw calls.
+ * Plain materials that only differ by colour share one material, their colour moves to the vertices.
+ */
+function batch(root, meshes) {
+  root.updateWorldMatrix(true, true);
+  const toRoot = root.matrixWorld.clone().invert(), groups = new Map();
+  for (const mesh of meshes) {
+    const m = mesh.material;
+    if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.children.length || Array.isArray(m) || mesh.geometry.morphAttributes.position) continue;
+    const plain = m.isMeshStandardMaterial && !m.vertexColors && !m.envMap && !m.map && !m.transparent && m.emissive.getHex() === 0;
+    const key = plain ? ['plain', m.flatShading, m.side, m.roughness, m.metalness].join() : m.uuid;
+    if (!groups.has(key)) groups.set(key, {plain, meshes:[]});
+    groups.get(key).meshes.push(mesh);
+  }
+  for (const {plain, meshes:group} of groups.values()) {
+    if (group.length < 2) continue;
+    const geometries = group.map(({geometry, material, matrixWorld}) => {
+      const g = geometry.clone().applyMatrix4(toRoot.clone().multiply(matrixWorld)), n = g.attributes.position.count;
+      if (!g.index) g.setIndex(Array.from({length:n}, (_, i) => i));
+      if (plain) {
+        g.deleteAttribute('uv'); const {r, g:green, b} = material.color;
+        g.setAttribute('color', new T.BufferAttribute(Float32Array.from({length:n * 3}, (_, i) => [r, green, b][i % 3]), 3));
+      }
+      return g;
+    });
+    const merged = mergeGeometries(geometries);
+    if (!merged) continue;
+    const material = plain ? group[0].material.clone() : group[0].material;
+    if (plain) { material.color.set(0xffffff); material.vertexColors = true; }
+    const mesh = new T.Mesh(merged, material); mesh.castShadow = mesh.receiveShadow = true;
+    for (const old of group) old.removeFromParent();
+    root.add(mesh);
+  }
+}
 
 function disposeObjects(root) {
   const resources = new Set();
@@ -103,6 +144,8 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
         if (['Light', 'Fins', 'Cavity'].includes(m.name)) m.emissive.set(o.glow);
       }
     });
+    const fixed = []; model.traverse(node => { for (let q = node; q; q = q.parent) if (w.fans.some(([fan]) => fan === q)) return; fixed.push(node); });
+    batch(model, fixed); for (const [fan] of w.fans) batch(fan, [...fan.children]);
     w.beamU = {a:{value:0}, c:{value:C(o.glow)}};
     return w;
   }
@@ -148,7 +191,7 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     const g = YXZ(new T.Group()); g.scale.setScalar(k); w.s.add(g); const P = (...a) => w.put(...a), m = std(c,{side:T.DoubleSide,emissive:C(c),emissiveIntensity:.05});
     P(HULL,hc,[0,.05,0],[.1,.08,.27],[0,0,0],{side:T.DoubleSide},g); P('box',0xc79c6c,[0,.048,0],[.16,.01,.4],[0,0,0],0,g); P('cyl',0x6b4a33,[0,.38,.02],[.006,.68,.006],[0,0,0],0,g);
     P(sail([0,.7,0],[0,.1,0],[.07,.1,-.27]),m,[0,0,0],1,[0,0,0],0,g); P(sail([0,.62,.04],[0,.1,.05],[.05,.1,.27]),m,[0,0,0],1,[0,0,0],0,g);
-    P('sph',w.lampB ||= w.lamp(0xffd08a,7),[0,.13,.2],.018,[0,0,0],0,g); P('sph',pickOf(COATS),[0,.1,-.1],[.022,.045,.022],[0,0,0],0,g); P('sph',pickOf(SKIN),[0,.16,-.1],.016,[0,0,0],0,g); return g;
+    P('sph',w.lampB ||= w.lamp(0xffd08a,7),[0,.13,.2],.018,[0,0,0],0,g); P('sph',pickOf(COATS),[0,.1,-.1],[.022,.045,.022],[0,0,0],0,g); P('sph',pickOf(SKIN),[0,.16,-.1],.016,[0,0,0],0,g); batch(g, [...g.children]); return g;
   }
   const life = w => { const D2 = {side:T.DoubleSide};
       const wakeM = () => new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{a:{value:0},t:w.sky.t,n:w.sky.night},vertexShader:'varying vec2 q; void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 q; uniform float a,t,n; ${NOISE} void main(){ float d=1.-q.y, x=abs(q.x-.5)*2., e=.12+d*.85; float arm=smoothstep(.16,.0,abs(x-e)), mid=smoothstep(.30,.0,x)*(1.-d); float f=(arm*.9+mid*.8)*pow(1.-d,1.3)*(.45+.75*ns(vec2(q.x*16.,d*18.+t*2.))); gl_FragColor=vec4(vec3(1.,.98,.95)*(1.-n*.55),f*a); }`});
@@ -237,6 +280,7 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     { const r = rod(w), [x,z] = pier(1.96,-.085), J = journey(...HOME,[...walkOut.map(carry),carry({to:pier(1.5)}),carry({to:[x,z]}),{hold:34,face:-PI/2,act:'fish'},carry({to:pier(1.5)}),...walkIn.map(carry),{hold:9,face:PI,vis:0}]); L.push({coat:0x2f5f8f,pants:0x39424c,hat:0x24435c,hair:0xd9d4cc,at:t => { const P = J(t+24); return P.act === 'fish' ? {...P,...fishArms(P)} : P; },after:r}); }
     /* a visitor rows in, looks at the card, leaves */
     { const g = YXZ(new T.Group()); g.scale.setScalar(.95); w.s.add(g); w.put(HULL,0x3f8f86,[0,.055,0],[.1,.075,.27],[0,0,0],{side:T.DoubleSide},g); w.put('box',0xd6ab78,[0,.03,0],[.13,.01,.4],[0,0,0],0,g); w.put('box',0xf4f1ea,[0,.052,.02],[.18,.012,.05],[0,0,0],0,g); w.put('sph',w.lamp(0xffd08a,7),[0,.1,.25],.016,[0,0,0],0,g);
+      batch(g, [...g.children]);
       const oars = [-1,1].map(s => { const o = YXZ(new T.Group()); o.position.set(s*.095,.07,-.03); g.add(o); w.put('cyl',0xc79c6c,[s*.1,0,0],[.005,.27,.005],[0,0,PI/2],0,o); w.put('box',0xf4f1ea,[s*.235,0,0],[.06,.006,.026],[0,0,0],0,o); return [o,s]; });
       const In = new T.CatmullRomCurve3([V(7,0,1.0),V(4.4,0,1.25),V(2.2,0,1.15),V(1.5,0,1.42),V(1.03,0,1.86)]), Out = new T.CatmullRomCurve3([V(1.03,0,1.86),V(1.5,0,1.45),V(2.2,0,1.12),V(3.2,0,1.05),V(4.8,0,.9),V(7.4,0,1.1)]), A = 24, B = 24, dock = pier(1.86,.07);
       const J = journey(...dock,[{to:pier(1.5)},{to:LOW},{to:TOP},{to:[.3,.72]},{to:[.1,.74]},{hold:3.5,face:look,pose:{r:-1.9}},{hold:4,face:look,pose:{l:-1.5,r:-1.5}},{to:[-.18,.73]},{hold:3,face:.3,pose:{l:-2.7}},{to:[.1,.74]},{to:[.3,.72]},{to:TOP},{to:LOW},{to:pier(1.5)},{to:dock},{hold:.4,face:PI/2}]), T3 = A+J.T+B+10; let hd = null, was = 0;
@@ -273,10 +317,12 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
       /* boats */
       const boats = [[-3.2,3.0,1.1,0],[2.6,2.5,1.25,1],[4.6,.6,1,2],[6.4,-2.5,1,3],[3.4,-3.2,.9,4],[-4.6,-1.4,1,5],[8.5,-6,1,0],[5.2,-7,1,1],[11,-9,1.1,2],[-8,-7,1,3],[1.8,-9,1,4],[14,-14,1.2,5],[7,-13,1.1,0]], CO = [0xffffff,0xf2683c,0xf7d774,0xffffff,0x57b0b8,0xf49bb0];
       for (const [x,z,k,c] of boats) { const g = new T.Group(); g.scale.setScalar(k); w.s.add(g); w.put(HULL,pickOf([0x8a4b2c,0xf4f1ea,0x24435c]),[0,.05,0],[.1,.08,.27],[0,0,0],{side:T.DoubleSide},g); w.put('box',0xc79c6c,[0,.048,0],[.16,.01,.4],[0,0,0],0,g); w.put('cyl',0x6b4a33,[0,.38,.02],[.006,.68,.006],[0,0,0],0,g); const sm = std(CO[c],{side:T.DoubleSide,emissive:C(CO[c]),emissiveIntensity:.05}); w.put(sail([0,.7,.0],[0,.1,.0],[.07,.1,-.27]),sm,[0,0,0],1,[0,0,0],0,g); w.put(sail([0,.62,.04],[0,.1,.05],[.05,.1,.27]),sm,[0,0,0],1,[0,0,0],0,g); w.put('sph',lp,[0,.13,.2],.018,[0,0,0],0,g); w.put('sph',pickOf(COATS),[0,.1,-.1],[.022,.045,.022],[0,0,0],0,g); w.put('sph',pickOf(SKIN),[0,.16,-.1],.016,[0,0,0],0,g);
+        batch(g, [...g.children]);
         const f = Math.atan2(-x,-z), ph = rnd(6); const go = t => { const u = 1-.12*Math.sin(t*.05+ph)-.05; g.position.set(x*u,Math.sin(t*1.1+ph)*.018,z*u); g.rotation.set(Math.sin(t*.9+ph)*.05,f+Math.sin(t*.05)*.1,.07+Math.sin(t*1.2+ph)*.07); }; go(0); w.tick.push(go); }
       /* rotating beams */
       const bg = w.beam = new T.Group(); bg.position.set(0,base+2.98,0); w.s.add(bg); for (const s of [0,PI]) { const g = new T.CylinderGeometry(1.1,.05,13,28,1,true).translate(0,6.5,0).rotateX(PI/2), m = new T.Mesh(g,new T.ShaderMaterial({uniforms:w.beamU,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,vertexShader:'varying float y; void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float y; uniform float a; uniform vec3 c; void main(){gl_FragColor=vec4(c*a*pow(max(0.,1.-y),1.8)*.36,1.);}'})); m.rotation.y = s; bg.add(m); } const lh = w.lamp(0xffe6b0,12); w.put('cyl',0xf4f1ea,[0,base+2.98,0],[.16,.05,.16]); w.put('cyl',lh,[0,base+3.05,0],[.08,.12,.08]); w.put('cone',0xd9482b,[0,base+3.17,0],[.13,.12,.13]);
       w.tick.push(t => bg.rotation.y = 1.9+t*.35);
+      batch(w.s, w.s.children.filter(q => q !== w.dome && q !== w.ground));
       people(w);
       const {flock} = life(w); flock(Array.from({length:17}, () => { const a = rnd(6.28), r = rnd(1.3,2.4), y = rnd(1.4,3.7), v = rnd(.2,.32), q = rnd(6); return t => { const u = a+t*v; return {x:Math.cos(u)*r,y:y+Math.sin(t*.4+q)*.18,z:Math.sin(u)*r*.65+.2,yaw:-u,roll:-.35,flap:Math.sin(t*9+q)*.6*(.35+.65*step(-.3,.4,Math.sin(t*.7+q)))+.12,size:.115}; }; }),0xffffff,0xe6ebee);
       traffic(w, [[1.1,0xf4f1ea,0x24435c,[[-9,-5],[2,-5.4],[14,-5]],95,.55,.07]]); return w;
@@ -286,10 +332,11 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   const traffic = (w, list) => { const {sailTo} = life(w); for (const [k,c,h,pts,T0,ph,heel] of list) sailTo(sailboat(w,k,c,h),pts,t => { const u = (t/T0+ph)%1; return u; },heel,1.1); };
 
   /* ================= engine ================= */
-  let W = 1, H = 1, time = 0;
+  let W = 1, H = 1, time = 0, tick = 0, stale = true;
   const spin = new T.Quaternion(), AXIS = V(0,0,1);
   const cam = new T.PerspectiveCamera(34, 1, .05, 900), cam2 = cam.clone();
-  const rt = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType, samples:4});
+  /* no antialiasing: the ripples blur the reflection anyway */
+  const rt = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType});
   /* the mirror only sees what is above the water */
   function aboveWater(c, h) { const P = c.projectionMatrix.elements, q = [P[8]/P[0], (1+P[9])/P[5], -1, (1+P[10])/P[14]], k = 2/(q[1] - h*q[3]); P[2] = 0; P[6] = k; P[10] = 1 - .0005; P[14] = -h*k; }
   /* mask: white sky, everything else black; then rays cast from the sun */
@@ -301,6 +348,14 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
         if(h>.01){ float b=0.; for(int i=0;i<64;i++){ float r=sqrt((float(i)+.5)/64.), t=float(i)*2.39996+j*.5; b+=texture2D(mask,u+vec2(cos(t)/asp,sin(t))*r*.085).r/64.; }
           vec3 warm=mix(c,vec3(1.,.97,.9),exp(-l*5.)); o+=warm*h*(b*(exp(-l*l*13.)*.95+exp(-l*2.9)*.42)+exp(-l*l*24.)*.11); }
         gl_FragColor=vec4(1.-exp(-o),0.); }`})); q.frustumCulled = false; rayS.add(q); }
+  /* the rays are soft: a third of the resolution, like their mask, looks the same for a ninth of the cost */
+  const rayRT = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType, depthBuffer:false}), rayOut = new T.Scene();
+  { const q = new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({uniforms:{rays:{value:rayRT.texture}}, transparent:true, depthTest:false, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcColorFactor, vertexShader:'varying vec2 u; void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader:'varying vec2 u; uniform sampler2D rays; void main(){gl_FragColor=vec4(texture2D(rays,u).rgb,0.);}'})); q.frustumCulled = false; rayOut.add(q); }
+  function castRays() {
+    const d = R.getDrawingBufferSize(new T.Vector2()).divideScalar(3).ceil(); if (rayRT.width !== d.x || rayRT.height !== d.y) rayRT.setSize(d.x, d.y);
+    R.setRenderTarget(rayRT); R.clear(); R.render(rayS, rayC); R.setRenderTarget(null);
+    R.autoClear = false; R.render(rayOut, rayC); R.autoClear = true;
+  }
   function castMask(w) { const a = Math.max(2,Math.round(W*R.getPixelRatio()/3)), b = Math.max(2,Math.round(H*R.getPixelRatio()/3)); if (maskRT.width !== a || maskRT.height !== b) maskRT.setSize(a,b);
     const hide = [w.dome, w.ground, w.beam, flare], was = hide.map(o => o.visible); hide.forEach(o => o.visible = false); w.gu.mask.value = null; w.s.overrideMaterial = black; R.setClearColor(0xffffff,1); R.setRenderTarget(maskRT); R.clear(); R.render(w.s, cam); R.setRenderTarget(null); R.setClearColor(0,0); w.s.overrideMaterial = null; hide.forEach((o,i) => o.visible = was[i]); w.gu.mask.value = maskRT.texture; }
   const flare = new T.Sprite(new T.ShaderMaterial({transparent:true, depthTest:false, depthWrite:false, blending:T.AdditiveBlending, uniforms:{a:{value:0}, c:{value:C(0)}}, vertexShader:'varying vec2 q; void main(){q=uv*2.-1.;vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.);v.xy+=position.xy*2.*length(modelMatrix[0].xyz);gl_Position=projectionMatrix*v;}', fragmentShader:'varying vec2 q; uniform float a; uniform vec3 c; void main(){float r=length(q);float g=pow(max(0.,1.-r),3.2)*.55; float s=pow(max(0.,1.-abs(q.y)*26.),2.)*pow(max(0.,1.-abs(q.x)),3.)*.25; gl_FragColor=vec4(c*(g+s)*a,1.);}'}));
@@ -315,7 +370,8 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   }
   const horizon = () => W <= 800 ? .8 : PLACE.hy;
   function draw() {
-    R.shadowMap.needsUpdate = true;
+    /* shadows and the ray mask change slowly: refresh them on alternate frames */
+    const even = tick++ % 2 === 0; if (even || stale) R.shadowMap.needsUpdate = true;
     const p = PLACE, o = w.o, small = W <= 800, cx = small ? .5 : p.cx, hy = horizon(), z = small ? p.z * 1.32 : p.z, t = time;
     /* fixed camera */
     const vis = 2 * z * Math.tan(17 * PI / 180); cam.aspect = W / H; cam.position.set(0, p.h, z); cam.rotation.set(0,0,0); cam.setViewOffset(W, H, (.5 - cx) * W, (.5 - hy) * H, W, H); cam.updateMatrixWorld(); w.dome.position.copy(cam.position);
@@ -339,21 +395,41 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     /* the glitter path stays right under the sun, and turns brighter and whiter as it touches the horizon */
     const low = 1 - step(0, .3, e);
     w.gu.sunU.value.set(sx, day * S.vis.value * (1 - hid) * (mix(.95, .4, k) + low * 2)); w.gu.sunC.value.copy(S.sc.value).lerp(A.set(0xffe6c4), low * .85);
-    castMask(w); w.gu.sunY.value = 1 - sy; rayU.sun.value.set(sx, 1 - sy); rayU.asp.value = W/H; rayU.h.value = hid * day * S.vis.value * mix(1, .78, k); rayU.a.value = day * S.vis.value * mix(1, mix(.28,.42,hid), k); rayU.c.value.copy(S.sc.value);
+    if (!even || stale) castMask(w); stale = false; w.gu.sunY.value = 1 - sy; rayU.sun.value.set(sx, 1 - sy); rayU.asp.value = W/H; rayU.h.value = hid * day * S.vis.value * mix(1, .78, k); rayU.a.value = day * S.vis.value * mix(1, mix(.28,.42,hid), k); rayU.c.value.copy(S.sc.value);
     /* mirror: same view from below the surface */
     { const d = R.getDrawingBufferSize(new T.Vector2()), q = phone ? .5 : .75, a = Math.round(d.x*q), b = Math.round(d.y*q); if (rt.width !== a || rt.height !== b) rt.setSize(a, b);
       cam2.fov = cam.fov; cam2.aspect = W / H; cam2.position.set(0, -p.h, z); cam2.setViewOffset(W, H, (.5 - cx) * W, -(.5 - hy) * H, W, H); cam2.updateMatrixWorld(); aboveWater(cam2, p.h); w.gu.mir.value = null; w.ground.visible = false; R.setRenderTarget(rt); R.clear(); R.render(w.s, cam2); R.setRenderTarget(null); w.ground.visible = true; w.gu.mir.value = rt.texture; w.gu.res.value.copy(d); }
     w.gu.gt.value = t; R.render(w.s, cam);
-    if (rayU.a.value > .01) { R.autoClear = false; R.render(rayS, rayC); R.autoClear = true; }
+    if (rayU.a.value > .01) castRays();
   }
   const w = buildLighthouse();
-  const size = () => { W = hero.clientWidth || 1; H = hero.clientHeight || 1; R.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2)); R.setSize(W, H, false); };
+  let ratio = 1, quality = 1, pace = {};
+  const resetPace = () => { quality = 1; pace = {state:'warm', frames:0, total:0, first:0}; };
+  /* Lower the resolution on machines that cannot keep up. A short probe at the lowest resolution comes first:
+     if it gains nothing the limit is elsewhere (CPU, capped refresh rate), so the picture stays sharp. */
+  function measure(ms) {
+    if (pace.state === 'off' || ms > 250) return;
+    const probing = pace.state === 'probe', min = Math.min(1, Math.max(QUALITY.min, .65 / ratio));
+    /* skip the first frames of a probe, they still pay for the resize */
+    if (++pace.frames > (probing ? 3 : 0)) pace.total += ms;
+    if (pace.frames < (probing ? 11 : QUALITY.frames)) return;
+    const average = pace.total / (probing ? 8 : QUALITY.frames); pace.frames = pace.total = 0;
+    if (pace.state === 'warm') { pace.state = 'watch'; return; }
+    if (probing) {
+      if (average > pace.first * .9) { quality = 1; pace.state = 'off'; }
+      else { quality = Math.max(min, Math.min(QUALITY.step, Math.sqrt(QUALITY.slow * .75 / pace.first))); pace.state = 'adapt'; }
+    } else if (average <= QUALITY.slow || quality <= min) return;
+    else if (pace.state === 'watch') { pace.first = average; pace.state = 'probe'; quality = min; }
+    else quality = Math.max(min, quality * QUALITY.step);
+    size();
+  }
+  const size = () => { W = hero.clientWidth || 1; H = hero.clientHeight || 1; ratio = Math.min(devicePixelRatio, phone ? 1.5 : 2, Math.sqrt(QUALITY.maxPixels / (W * H))); R.setPixelRatio(ratio * quality); R.setSize(W, H, false); stale = true; };
   const aim = e => { const b = hero.getBoundingClientRect(); sun.tx = (e.clientX - b.left) / W; sun.ty = Math.min(1, (e.clientY - b.top) / H); sun.live = true; sun.moved = performance.now(); wake(); };
   function orbit() { const up = Math.sin(sun.angle); sun.tx = .5 - Math.cos(sun.angle) * CYCLE.width; sun.ty = horizon() - up * (up > 0 ? CYCLE.noon : CYCLE.midnight); }
   let frame = 0, last = performance.now(), visible = true;
   function wake() { if (!frame && visible && !signal.aborted) { last = performance.now(); frame = requestAnimationFrame(loop); } }
   function loop(now) {
-    frame = 0; const dt = Math.max(0, Math.min((now - last) / 1000, .05)); last = now;
+    frame = 0; measure(now - last); const dt = Math.max(0, Math.min((now - last) / 1000, .05)); last = now;
     time += dt;
     if (sun.live && now - sun.moved > CYCLE.idle) {
       /* resume the day from wherever the pointer left the sun */
@@ -364,15 +440,15 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     try { draw(); } catch (error) { onError(error); return; }
     if (visible && !signal.aborted) frame = requestAnimationFrame(loop);
   }
-  const resize = new ResizeObserver(() => { size(); draw(); wake(); });
+  const resize = new ResizeObserver(() => { resetPace(); size(); draw(); wake(); });
   /* sections follow the hero on the page: stop rendering once it is scrolled away */
   const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); });
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame); resize.disconnect(); visibility.disconnect();
-    w.s.add(flare); disposeObjects(w.s); disposeObjects(rayS); black.dispose();
-    for (const target of [...targets, rt, maskRT]) target.dispose();
+    w.s.add(flare); disposeObjects(w.s); disposeObjects(rayS); disposeObjects(rayOut); black.dispose();
+    for (const target of [...targets, rt, maskRT, rayRT]) target.dispose();
     pm.dispose(); R.dispose();
   }, {once:true});
   hero.addEventListener('pointermove', aim, {signal}); hero.addEventListener('pointerdown', aim, {signal});
-  size(); orbit(); sun.x = sun.tx; sun.y = sun.ty; resize.observe(hero); visibility.observe(hero);
+  resetPace(); size(); orbit(); sun.x = sun.tx; sun.y = sun.ty; resize.observe(hero); visibility.observe(hero);
 }
