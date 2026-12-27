@@ -97,7 +97,7 @@ export default function ModelViewer({ model, hero = false }: Props) {
   }, [hero, failed]);
 
   const src = `/api/wordpress-media?url=${encodeURIComponent(model.sourceUrl)}`;
-  if (failed) return <a href={src} download>Télécharger le modèle 3D</a>;
+  if (failed) return <a href={src} download>Download 3D model</a>;
 
   return (
     <div className={hero ? undefined : "model-viewer-shell"}>
@@ -126,7 +126,7 @@ export default function ModelViewer({ model, hero = false }: Props) {
         style: hero ? undefined : { display: "block", width: "100%", height: "min(68vh, 620px)" },
       })}
       {!hero && (
-        <p className="model-viewer-hint">Glissez pour faire tourner · molette pour zoomer</p>
+        <p className="model-viewer-hint">Drag to rotate · Scroll to zoom</p>
       )}
     </div>
   );

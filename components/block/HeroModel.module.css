@@ -104,30 +104,23 @@
   place-items: center;
 }
 
-/* The light on the studio floor stays fixed as the camera moves. */
-.stage::before,
-.stage::after {
+/* Fade the shadow and lights into one continuous backdrop. */
+.stage::before {
+  --shadow-y: 80%;
   content: "";
   position: absolute;
   z-index: -1;
   pointer-events: none;
-}
-
-.stage::before {
   width: 157%;
   height: 100%;
-  background: radial-gradient(ellipse 52% 47% at 63% 59%, #68717b 0%, #333940 37%, #15181d 64%, transparent 100%);
-}
-
-.stage::after {
-  width: 165%;
-  height: 29%;
-  top: 71%;
   background:
-    radial-gradient(ellipse 24% 11% at 48% 32%, #000e, transparent),
-    radial-gradient(ellipse 38% 23% at 51% 31%, #000a, transparent),
-    linear-gradient(177deg, #858b92 0%, #424750 9%, #171a20 32%, #060709 75%);
-  mask-image: radial-gradient(ellipse 50% 70% at 56% 0%, black 12%, transparent 98%);
+    radial-gradient(ellipse 22% 3.5% at 48% var(--shadow-y), #000c, transparent),
+    radial-gradient(ellipse 36% 9% at 51% var(--shadow-y), #0008, transparent),
+    radial-gradient(ellipse 26% 13% at 72% 71%, #35baff42, transparent),
+    radial-gradient(ellipse 16% 9% at 37% 72%, #ff334833, transparent),
+    radial-gradient(ellipse 31% 29% at 73% 49%, #279aff4d, transparent),
+    radial-gradient(ellipse 21% 20% at 35% 68%, #fa293430, transparent),
+    radial-gradient(ellipse 52% 41% at 63% 59%, #68717b 0%, #333940 37%, #15181d 64%, transparent 100%);
 }
 
 .stage model-viewer {
@@ -154,6 +147,8 @@
 .hint {
   position: absolute;
   bottom: 6%;
+  max-width: 88%;
+  overflow-wrap: anywhere;
   color: #bfc4cd;
   font-size: 0.65rem;
   pointer-events: none;
@@ -165,8 +160,7 @@
 @media (max-width: 800px) {
   .hero { grid-template-columns: 100%; }
   .stage { grid-row: 1; min-height: min(91vw, 58svh); }
-  .stage::before { width: 140%; left: -35%; }
-  .stage::after { top: 76%; }
+  .stage::before { --shadow-y: 85%; width: 140%; left: -35%; }
   .stage model-viewer {
     width: 102%;
     height: min(92vw, 60svh);
@@ -185,5 +179,5 @@
 }
 
 @media (forced-colors: active) {
-  .stage::before, .stage::after { display: none; }
+  .stage::before { display: none; }
 }

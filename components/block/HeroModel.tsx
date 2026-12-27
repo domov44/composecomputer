@@ -9,18 +9,19 @@ type Props = {
   headline: string;
   description?: string | null;
   model?: { node?: { mediaItemUrl?: string | null } | null } | null;
+  rotationHint?: string | null;
   modelAlt?: string | null;
   primaryLink?: HeroLink | null;
   secondaryLink?: HeroLink | null;
 };
 
 export default function HeroModel({
-  eyebrow, headline, description, model, modelAlt, primaryLink, secondaryLink,
+  eyebrow, headline, description, model, modelAlt, rotationHint, primaryLink, secondaryLink,
 }: Props) {
   const sourceUrl = model?.node?.mediaItemUrl;
 
   return (
-    <section className={styles.hero} lang="fr">
+    <section className={styles.hero} lang="en">
       <div className={styles.copy}>
         {eyebrow && <p className={styles.label}>{eyebrow}</p>}
         <h1>{headline}</h1>
@@ -48,7 +49,7 @@ export default function HeroModel({
             <svg width="32" height="22" viewBox="0 0 32 22" fill="none" stroke="currentColor" aria-hidden="true">
               <path d="M15 17C7 17 2 14 2 11s6-6 14-6 14 3 14 6c0 2-3 4-7 5M11 13l4 4-4 4" />
             </svg>
-            Glissez pour tourner
+            {rotationHint?.trim() || "Drag to rotate"}
           </div>
         </div>
       )}
