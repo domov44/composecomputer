@@ -41,8 +41,8 @@
   content: "";
   width: 2.8rem;
   height: 2px;
-  background: #fa3935;
-  box-shadow: 0 0 12px #fa393566;
+  background: #ff5089;
+  box-shadow: 0 0 12px #ff508966;
 }
 
 .copy h1 {
@@ -104,44 +104,45 @@
   place-items: center;
 }
 
-/* Fade the shadow and lights into one continuous backdrop. */
 .stage::before {
-  --shadow-y: 80%;
   content: "";
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  width: 157%;
+  width: 150%;
   height: 100%;
   background:
-    radial-gradient(ellipse 22% 3.5% at 48% var(--shadow-y), #000c, transparent),
-    radial-gradient(ellipse 36% 9% at 51% var(--shadow-y), #0008, transparent),
-    radial-gradient(ellipse 26% 13% at 72% 71%, #35baff42, transparent),
-    radial-gradient(ellipse 16% 9% at 37% 72%, #ff334833, transparent),
-    radial-gradient(ellipse 31% 29% at 73% 49%, #279aff4d, transparent),
-    radial-gradient(ellipse 21% 20% at 35% 68%, #fa293430, transparent),
-    radial-gradient(ellipse 52% 41% at 63% 59%, #68717b 0%, #333940 37%, #15181d 64%, transparent 100%);
+    radial-gradient(ellipse 32% 26% at 75% 33%, #007fa753, transparent),
+    radial-gradient(ellipse 26% 20% at 34% 65%, #b51c562e, transparent),
+    radial-gradient(ellipse 42% 42% at 56% 52%, #33364c, #11131d 64%, transparent);
 }
 
-.stage model-viewer {
+.trails {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 142%;
+  height: min(100%, 68vw);
+  right: -9%;
+  mask-image: linear-gradient(90deg, transparent 10%, black 36%),
+    linear-gradient(transparent, black 18% 76%, transparent 98%);
+  mask-composite: intersect;
+  filter: drop-shadow(0 0 6px #6099ff66);
+}
+
+.stage :is(canvas, model-viewer) {
   position: absolute;
   width: 117%;
   height: 56vw;
   left: -12%;
   top: calc(50% - 28vw);
-  rotate: -6deg;
-  animation: floatModel 3.2s ease-in-out infinite alternate;
-  transition: translate 450ms cubic-bezier(.16, 1, .3, 1);
+  cursor: grab;
+  touch-action: pan-y;
   --progress-bar-color: transparent;
 }
 
-@keyframes floatModel {
-  from { transform: translateY(clamp(5px, 0.65vw, 10px)); }
-  to { transform: translateY(clamp(-10px, -0.65vw, -5px)); }
-}
-
-.stage model-viewer:active {
-  animation-play-state: paused;
+.stage canvas:active {
+  cursor: grabbing;
 }
 
 .hint {
@@ -160,13 +161,13 @@
 @media (max-width: 800px) {
   .hero { grid-template-columns: 100%; }
   .stage { grid-row: 1; min-height: min(91vw, 58svh); }
-  .stage::before { --shadow-y: 85%; width: 140%; left: -35%; }
-  .stage model-viewer {
+  .stage::before { width: 140%; }
+  .trails { height: 100%; width: 144%; right: -14%; stroke-width: 1.5; }
+  .stage :is(canvas, model-viewer) {
     width: 102%;
     height: min(92vw, 60svh);
-    top: 8%;
     left: -1%;
-    rotate: -5deg;
+    top: 3%;
   }
   .hint { bottom: 1%; right: 6%; font-size: 0.56rem; gap: 0.35rem; }
   .copy { padding: 2.25rem 6vw 3rem; }

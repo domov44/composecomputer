@@ -10,93 +10,38 @@ type Props = {
 };
 
 export default function ModelViewer({ model, hero = false }: Props) {
-  const viewer = useRef<HTMLElement & {
-    getCameraOrbit?: () => { theta: number; phi: number };
-  }>(null);
+  const viewer = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [fallback, setFallback] = useState(false);
   const [failed, setFailed] = useState(false);
+  const src = `/api/wordpress-media?url=${encodeURIComponent(model.sourceUrl)}`;
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    let cancelled = false;
+    let dispose: (() => void) | undefined;
+    const onError = () => { if (!cancelled) setFallback(true); };
+    import("./heroScene").then(({ mountHero }) => {
+      if (!cancelled) dispose = mountHero(element, src, onError);
+    }).catch(onError);
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, [src, hero, fallback]);
 
   useEffect(() => {
     const element = viewer.current;
     const onError = () => setFailed(true);
     element?.addEventListener("error", onError);
-    return () => {
-      element?.removeEventListener("error", onError);
-    };
-  }, []);
+    return () => element?.removeEventListener("error", onError);
+  }, [fallback]);
 
-  useEffect(() => {
-    const element = viewer.current;
-    const section = element?.closest("section");
-    if (!hero || !element || !section || failed) return;
+  if (hero && !fallback) {
+    return <canvas ref={canvas} tabIndex={0} aria-label={model.title} aria-description="Drag or use the arrow keys to rotate" />;
+  }
 
-    let frame = 0;
-    let anchor: { theta: number; phi: number; x: number; y: number } | null = null;
-    let x = 0;
-    let y = 0;
-
-    // Let model-viewer interpolate the actual camera, including the return to rest.
-    const render = () => {
-      frame = 0;
-      const theta = anchor ? anchor.theta - (x - anchor.x) * 14 : -20 - x * 14;
-      const phi = anchor ? anchor.phi + (y - anchor.y) * 10 : 73 + y * 10;
-      element.setAttribute("camera-orbit", `${theta}deg ${phi}deg auto`);
-      element.style.setProperty("translate", `${x * 1.6}% ${y * 1.8}%`);
-    };
-
-    const position = (event: PointerEvent) => {
-      const rect = section.getBoundingClientRect();
-      return {
-        x: 2 * (event.clientX - rect.left) / rect.width - 1,
-        y: 2 * (event.clientY - rect.top) / rect.height - 1,
-      };
-    };
-
-    const move = (event: PointerEvent) => {
-      if (event.buttons || event.pointerType !== "mouse") return;
-      ({ x, y } = position(event));
-      if (!frame) frame = requestAnimationFrame(render);
-    };
-
-    function reset(event: PointerEvent) {
-      if (event.pointerType !== "mouse") return;
-      anchor = null;
-      cancelAnimationFrame(frame);
-      x = y = 0;
-      render();
-    }
-
-    function start(event: PointerEvent) {
-      if (event.pointerType !== "mouse") return;
-      cancelAnimationFrame(frame);
-      frame = 0;
-    }
-
-    // Resume parallax around the angle chosen by dragging, without snapping back.
-    const release = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      const orbit = element.getCameraOrbit?.();
-      if (!orbit) return;
-      anchor = {
-        theta: orbit.theta * 180 / Math.PI,
-        phi: orbit.phi * 180 / Math.PI,
-        ...position(event),
-      };
-    };
-
-    section.addEventListener("pointermove", move);
-    section.addEventListener("pointerleave", reset);
-    element.addEventListener("pointerdown", start);
-    element.addEventListener("pointerup", release);
-    return () => {
-      cancelAnimationFrame(frame);
-      section.removeEventListener("pointermove", move);
-      section.removeEventListener("pointerleave", reset);
-      element.removeEventListener("pointerdown", start);
-      element.removeEventListener("pointerup", release);
-    };
-  }, [hero, failed]);
-
-  const src = `/api/wordpress-media?url=${encodeURIComponent(model.sourceUrl)}`;
   if (failed) return <a href={src} download>Download 3D model</a>;
 
   return (
