@@ -34,7 +34,7 @@ export function mountHero(canvas: HTMLCanvasElement, src: string, onError: () =>
   scene.add(pivot);
 
   // The key casts a single shadow. The coloured strips only add edge highlights.
-  const key = new DirectionalLight(0xc5efff, 2.3);
+  const key = new DirectionalLight(0xff943d, 3.2);
   key.position.set(-1.7, 5, 2.8);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -42,24 +42,34 @@ export function mountHero(canvas: HTMLCanvasElement, src: string, onError: () =>
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.005;
   key.shadow.bias = -0.0004;
-  key.shadow.radius = 8;
-  const cyan = new DirectionalLight(0x20ceff, 2.6);
-  cyan.position.set(-3, 1, 0.6);
-  const pink = new DirectionalLight(0xff267f, 2.1);
-  pink.position.set(1, 1, -3);
-  scene.add(key, cyan, pink);
+  key.shadow.radius = 1;
+  const amber = new DirectionalLight(0xff4908, 3.8);
+  amber.position.set(-3, 1, 0.6);
+  const rim = new DirectionalLight(0xffba70, 2.4);
+  rim.position.set(1, 1, -3);
+  scene.add(key, amber, rim);
 
-  const floor = new Mesh(new PlaneGeometry(10, 10), new ShadowMaterial({ opacity: 0.73 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -1.06;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  // Match the CSS backdrop exactly, bypassing the model's exposure and tone mapping.
+  const backdrop = new Mesh(
+    new PlaneGeometry(12, 12),
+    new ShadowMaterial({
+      color: getComputedStyle(section).backgroundColor,
+      opacity: 1,
+      toneMapped: false,
+    }),
+  );
+  backdrop.rotation.x = MathUtils.degToRad(-55);
+  backdrop.position.set(0, 0, -1.06).applyEuler(backdrop.rotation);
+  backdrop.receiveShadow = true;
+  scene.add(backdrop);
 
   const resize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    // Reserve extra space below the model without changing its apparent size.
+    camera.setViewOffset(width, height / 1.35, 0, 0, width, height);
     camera.position.set(0, 0.22, 1).setLength(4.35 / Math.min(1, camera.aspect));
     camera.lookAt(0, -0.04, 0);
     camera.updateProjectionMatrix();
@@ -109,7 +119,7 @@ export function mountHero(canvas: HTMLCanvasElement, src: string, onError: () =>
 
   new GLTFLoader().load(src, ({ scene: model }) => {
     if (disposed) return disposeModel(model);
-    // Fit any ACF model inside a unit sphere so it clears the floor at every angle.
+    // Fit any ACF model inside a unit sphere so it clears the backdrop at every angle.
     const box = new Box3().setFromObject(model, true);
     const radius = box.getSize(new Vector3()).length() / 2;
     if (!radius) {
@@ -143,7 +153,7 @@ export function mountHero(canvas: HTMLCanvasElement, src: string, onError: () =>
     if (drag) {
       if (event.pointerId !== drag.id) return;
       targetYaw = drag.yaw + (event.clientX - drag.x) * 270 / canvas.clientWidth;
-      targetPitch = MathUtils.clamp(drag.pitch + (event.clientY - drag.y) * 180 / canvas.clientHeight, -90, 90);
+      targetPitch = MathUtils.clamp(drag.pitch + (event.clientY - drag.y) * 180 / (canvas.clientHeight / 1.35), -90, 90);
     } else if (event.pointerType === "mouse" && !event.buttons) {
       const { x, y } = position(event);
       targetYaw = anchor.yaw + (x - anchor.x) * 14;
@@ -192,8 +202,8 @@ export function mountHero(canvas: HTMLCanvasElement, src: string, onError: () =>
     resize.disconnect();
     visibility.disconnect();
     disposeModel(pivot);
-    floor.geometry.dispose();
-    floor.material.dispose();
+    backdrop.geometry.dispose();
+    backdrop.material.dispose();
     scene.environment?.dispose();
     key.shadow.dispose();
     renderer.dispose();
