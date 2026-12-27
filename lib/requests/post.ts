@@ -1,7 +1,7 @@
 import { fetchAPI } from "../fetchAPI";
 
 
-export async function getPreviewPost(id, idType = "DATABASE_ID") {
+export async function getPreviewPost(id: string | number, idType: string = "DATABASE_ID") {
     const data = await fetchAPI(
       `
       query PreviewPost($id: ID!, $idType: PostIdType!) {
@@ -37,7 +37,7 @@ export async function getPreviewPost(id, idType = "DATABASE_ID") {
   
   
   
-  export async function getAllPostsForHome(preview) {
+  export async function getAllPostsForHome(preview: boolean) {
     const data = await fetchAPI(
       `
       query AllPosts {
@@ -79,7 +79,7 @@ export async function getPreviewPost(id, idType = "DATABASE_ID") {
     return data?.posts;
   }
   
-  export async function getPostAndMorePosts(slug, preview, previewData) {
+  export async function getPostAndMorePosts(slug: string, preview = false, previewData?: any) {
     const postPreview = preview && previewData?.post;
     // The slug may be the id of an unpublished post
     const isId = Number.isInteger(Number(slug));
@@ -182,7 +182,7 @@ export async function getPreviewPost(id, idType = "DATABASE_ID") {
     }
   
     // Filter out the main post
-    data.posts.edges = data.posts.edges.filter(({ node }) => node.slug !== slug);
+    data.posts.edges = data.posts.edges.filter(({ node }: { node: any }) => node.slug !== slug);
     // If there are still 3 posts, remove the last one
     if (data.posts.edges.length > 2) data.posts.edges.pop();
   

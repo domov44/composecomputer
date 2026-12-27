@@ -1,4 +1,11 @@
 const nextConfig = {
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+      },
+    },
+  },
   compiler: {
     styledComponents: true,
   },

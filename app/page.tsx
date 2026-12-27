@@ -1,10 +1,10 @@
 
 import ComponentAdapter from '@/components/adapter/componentAdapter';
 import { getPage } from '@/lib/requests/web_page';
-import RootLayout from './layout';
+import type { Metadata } from 'next';
 
-export async function generateMetadata({ searchParams }) {
-  const data = await getPage('home', searchParams);
+export async function generateMetadata(): Promise<Metadata> {
+  const data = await getPage('home');
   const page = data?.page;
 
   const title = page?.seo?.title || page?.title || 'Template';
@@ -28,23 +28,21 @@ export async function generateMetadata({ searchParams }) {
   };
 }
 
-export default async function Page({ searchParams }) {
-  const data = await getPage('home', searchParams);
+export default async function Page() {
+  const data = await getPage('home');
   const page = data?.page;
   const contentPage = page?.blocks?.content || [];
 
-  console.log('page', page.blocks);
-
   return (
-    <RootLayout>
-      {contentPage.map((block, index) => (
+    <main>
+      {contentPage.map((block: any, index: number) => (
         <ComponentAdapter
           key={index}
           typename={block.__typename}
           data={block}
         />
       ))}
-    </RootLayout>
+    </main>
   );
 }
 
