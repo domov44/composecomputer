@@ -130,25 +130,19 @@
   filter: drop-shadow(0 0 6px #6099ff66);
 }
 
-.stage model-viewer {
+.stage :is(canvas, model-viewer) {
   position: absolute;
   width: 117%;
   height: 56vw;
   left: -12%;
   top: calc(50% - 28vw);
-  rotate: -6deg;
-  animation: floatModel 3.2s ease-in-out infinite alternate;
-  transition: translate 450ms cubic-bezier(.16, 1, .3, 1);
+  cursor: grab;
+  touch-action: pan-y;
   --progress-bar-color: transparent;
 }
 
-@keyframes floatModel {
-  from { transform: translateY(clamp(5px, 0.65vw, 10px)); }
-  to { transform: translateY(clamp(-10px, -0.65vw, -5px)); }
-}
-
-.stage model-viewer:active {
-  animation-play-state: paused;
+.stage canvas:active {
+  cursor: grabbing;
 }
 
 .hint {
@@ -169,12 +163,11 @@
   .stage { grid-row: 1; min-height: min(91vw, 58svh); }
   .stage::before { width: 140%; }
   .trails { height: 100%; width: 144%; right: -14%; stroke-width: 1.5; }
-  .stage model-viewer {
+  .stage :is(canvas, model-viewer) {
     width: 102%;
     height: min(92vw, 60svh);
-    top: 8%;
     left: -1%;
-    rotate: -5deg;
+    top: 3%;
   }
   .hint { bottom: 1%; right: 6%; font-size: 0.56rem; gap: 0.35rem; }
   .copy { padding: 2.25rem 6vw 3rem; }
