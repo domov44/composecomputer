@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { getComponents } from "@/lib/requests/component";
+
+export default async function ComponentsPage() {
+  const components = await getComponents();
+
+  return (
+    <main>
+      <h1>Composants</h1>
+      <ul>
+        {components.map((component) => (
+          <li key={component.id}>
+            <Link href={`/components/${component.slug}`}>{component.title}</Link>
+            {component.componentBrands?.nodes?.length > 0 && (
+              <span>
+                {" "}— {component.componentBrands.nodes.map((brand) => brand.name).join(", ")}
+              </span>
+            )}
+            {component.componentCategories?.nodes?.length > 0 && (
+              <span>
+                {" "}— {component.componentCategories.nodes.map((category) => category.name).join(", ")}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
