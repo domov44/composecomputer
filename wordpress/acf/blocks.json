@@ -135,9 +135,9 @@
               {
                 "aria-label": "",
                 "conditional_logic": false,
-                "default_value": 1,
+                "default_value": 0,
                 "graphql_field_name": "autoRotate",
-                "instructions": "",
+                "instructions": "Ancienne version uniquement. Le nouveau Hero 3D suit le pointeur et reste fixe au repos.",
                 "key": "field_694f0ca213a45",
                 "label": "Rotation automatique",
                 "message": "",

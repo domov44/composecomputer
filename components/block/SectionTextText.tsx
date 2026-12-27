@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 interface TextContent {
     text: string;
 }
@@ -5,16 +7,18 @@ interface TextContent {
 interface ButtonContent {
     url: string;
     title: string;
+    target?: string | null;
 }
 
 interface TextTextSectionProps {
     left: TextContent;
     right: TextContent & {
-        button: ButtonContent;
+        button?: ButtonContent | null;
     };
 }
 
 const TextTextSection = ({ left, right }: TextTextSectionProps) => {
+    const { button } = right;
     return (
         <section>
             <div>
@@ -25,13 +29,15 @@ const TextTextSection = ({ left, right }: TextTextSectionProps) => {
                 <div>
                     <div dangerouslySetInnerHTML={{ __html: right.text }} />
 
-                    <a
-                        href={right.button.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        {right.button.title}
-                    </a>
+                    {button?.url && (
+                        <Link
+                            href={button.url}
+                            target={button.target || undefined}
+                            rel={button.target === "_blank" ? "noopener noreferrer" : undefined}
+                        >
+                            {button.title}
+                        </Link>
+                    )}
                 </div>
             </div>
         </section>
