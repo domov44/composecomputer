@@ -1,8 +1,11 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-/* cx: tower position (share of width), hy: horizon line, h and z: camera, sun: starting position (share of screen) */
-const PLACE = {cx:.28, hy:.72, h:.55, z:9, sun:[.46,.6]};
+/* cx: tower position (share of width), hy: horizon line, h and z: camera */
+const PLACE = {cx:.28, hy:.72, h:.55, z:9};
+/* Without a pointer the sun runs a full day: it rises on the left, sets on the right, then passes under the horizon.
+   seconds: length of a day, start: angle at load (0 is sunrise), idle: ms without a pointer before the cycle resumes */
+const CYCLE = {seconds:60, start:.3, idle:5000, width:.42, noon:.5, midnight:.25};
 
 function disposeObjects(root) {
   const resources = new Set();
@@ -301,7 +304,7 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   function castMask(w) { const a = Math.max(2,Math.round(W*R.getPixelRatio()/3)), b = Math.max(2,Math.round(H*R.getPixelRatio()/3)); if (maskRT.width !== a || maskRT.height !== b) maskRT.setSize(a,b);
     const hide = [w.dome, w.ground, w.beam, flare], was = hide.map(o => o.visible); hide.forEach(o => o.visible = false); w.gu.mask.value = null; w.s.overrideMaterial = black; R.setClearColor(0xffffff,1); R.setRenderTarget(maskRT); R.clear(); R.render(w.s, cam); R.setRenderTarget(null); R.setClearColor(0,0); w.s.overrideMaterial = null; hide.forEach((o,i) => o.visible = was[i]); w.gu.mask.value = maskRT.texture; }
   const flare = new T.Sprite(new T.ShaderMaterial({transparent:true, depthTest:false, depthWrite:false, blending:T.AdditiveBlending, uniforms:{a:{value:0}, c:{value:C(0)}}, vertexShader:'varying vec2 q; void main(){q=uv*2.-1.;vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.);v.xy+=position.xy*2.*length(modelMatrix[0].xyz);gl_Position=projectionMatrix*v;}', fragmentShader:'varying vec2 q; uniform float a; uniform vec3 c; void main(){float r=length(q);float g=pow(max(0.,1.-r),3.2)*.55; float s=pow(max(0.,1.-abs(q.y)*26.),2.)*pow(max(0.,1.-abs(q.x)),3.)*.25; gl_FragColor=vec4(c*(g+s)*a,1.);}'}));
-  const sun = {x:PLACE.sun[0], y:PLACE.sun[1], tx:PLACE.sun[0], ty:PLACE.sun[1], live:false}, A = C(0), B = C(0);
+  const sun = {x:0, y:0, tx:0, ty:0, angle:CYCLE.start, live:false, moved:0}, A = C(0), B = C(0);
   const lerp3 = (out, n, d, s, k, ng) => out.set(s).lerp(A.set(d), k).lerp(B.set(n), ng);
 
   /* distance from sun to text; 1 when it is right behind */
@@ -310,9 +313,10 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     for (const q of ink) { const c = q.getBoundingClientRect(), d = Math.hypot(Math.max(c.left - x, 0, x - c.right), Math.max(c.top - y, 0, y - c.bottom)) / H, on = d < .13 && day > .5; q.toggleAttribute('data-backlit', on); if (on) near = Math.max(near, 1 - d / .13); }
     return near;
   }
+  const horizon = () => W <= 800 ? .8 : PLACE.hy;
   function draw() {
     R.shadowMap.needsUpdate = true;
-    const p = PLACE, o = w.o, small = W <= 800, cx = small ? .5 : p.cx, hy = small ? .8 : p.hy, z = small ? p.z * 1.32 : p.z, t = time;
+    const p = PLACE, o = w.o, small = W <= 800, cx = small ? .5 : p.cx, hy = horizon(), z = small ? p.z * 1.32 : p.z, t = time;
     /* fixed camera */
     const vis = 2 * z * Math.tan(17 * PI / 180); cam.aspect = W / H; cam.position.set(0, p.h, z); cam.rotation.set(0,0,0); cam.setViewOffset(W, H, (.5 - cx) * W, (.5 - hy) * H, W, H); cam.updateMatrixWorld(); w.dome.position.copy(cam.position);
     /* sun: exactly under the pointer */
@@ -344,15 +348,19 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   }
   const w = buildLighthouse();
   const size = () => { W = hero.clientWidth || 1; H = hero.clientHeight || 1; R.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2)); R.setSize(W, H, false); };
-  const aim = e => { const b = hero.getBoundingClientRect(); sun.tx = (e.clientX - b.left) / W; sun.ty = Math.min(1, (e.clientY - b.top) / H); sun.live = true; wake(); };
+  const aim = e => { const b = hero.getBoundingClientRect(); sun.tx = (e.clientX - b.left) / W; sun.ty = Math.min(1, (e.clientY - b.top) / H); sun.live = true; sun.moved = performance.now(); wake(); };
+  function orbit() { const up = Math.sin(sun.angle); sun.tx = .5 - Math.cos(sun.angle) * CYCLE.width; sun.ty = horizon() - up * (up > 0 ? CYCLE.noon : CYCLE.midnight); }
   let frame = 0, last = performance.now(), visible = true;
   function wake() { if (!frame && visible && !signal.aborted) { last = performance.now(); frame = requestAnimationFrame(loop); } }
   function loop(now) {
     frame = 0; const dt = Math.max(0, Math.min((now - last) / 1000, .05)); last = now;
     time += dt;
-    /* without a pointer, a day slowly goes by */
-    if (!sun.live) { const a = time * .1; sun.tx = PLACE.sun[0] + Math.sin(a) * .16; sun.ty = PLACE.sun[1] - Math.sin(a * .8) * .08; }
-    const k = 1 - Math.exp(-dt * 7); sun.x += (sun.tx - sun.x) * k; sun.y += (sun.ty - sun.y) * k;
+    if (sun.live && now - sun.moved > CYCLE.idle) {
+      /* resume the day from wherever the pointer left the sun */
+      sun.live = false; const up = horizon() - sun.y; sun.angle = Math.atan2(up / (up > 0 ? CYCLE.noon : CYCLE.midnight), (.5 - sun.x) / CYCLE.width);
+    }
+    if (!sun.live) { sun.angle += dt * 2 * PI / CYCLE.seconds; orbit(); }
+    const k = 1 - Math.exp(-dt * (sun.live ? 7 : 1)); sun.x += (sun.tx - sun.x) * k; sun.y += (sun.ty - sun.y) * k;
     try { draw(); } catch (error) { onError(error); return; }
     if (visible && !signal.aborted) frame = requestAnimationFrame(loop);
   }
@@ -366,5 +374,5 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     pm.dispose(); R.dispose();
   }, {once:true});
   hero.addEventListener('pointermove', aim, {signal}); hero.addEventListener('pointerdown', aim, {signal});
-  size(); resize.observe(hero); visibility.observe(hero);
+  size(); orbit(); sun.x = sun.tx; sun.y = sun.ty; resize.observe(hero); visibility.observe(hero);
 }
