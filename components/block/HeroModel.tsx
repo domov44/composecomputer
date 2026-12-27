@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { useId } from "react";
 import ModelViewer from "../ModelViewer";
 import styles from "./HeroModel.module.css";
 
@@ -15,37 +14,6 @@ type Props = {
   primaryLink?: HeroLink | null;
   secondaryLink?: HeroLink | null;
 };
-
-// Vary the control points so each ribbon folds over itself behind the model.
-const upperRibbon = Array.from({ length: 32 }, (_, i) =>
-  `M0 ${380 + 8*i} C340 ${270 - 14*i} 480 ${780 + 4*i} 730 ${374 - 5*i} S970 ${128 + 9*i} 1200 ${20 + 7*i}`
-).join(" ");
-
-const lowerRibbon = Array.from({ length: 26 }, (_, i) =>
-  `M0 ${900 - 6*i} C400 ${960 - 11*i} 450 ${140 + 6*i} 790 ${570 + 6*i} S1090 ${340 - 10*i} 1200 ${270 + 4*i}`
-).join(" ");
-
-function LightTrails() {
-  const gradient = useId();
-  return (
-    <svg className={styles.trails} viewBox="0 0 1200 1000" preserveAspectRatio="none"
-      aria-hidden="true" fill="none">
-      <defs>
-        <linearGradient id={gradient} x1="0%" y1="65%" x2="100%" y2="35%">
-          <stop stopColor="#ff347d" stopOpacity="0" />
-          <stop offset=".29" stopColor="#ff5089" />
-          <stop offset=".52" stopColor="#856fff" />
-          <stop offset=".84" stopColor="#68ecff" />
-          <stop offset="1" stopColor="#5484ff" />
-        </linearGradient>
-      </defs>
-      <g stroke={`url(#${gradient})`}>
-        <path d={upperRibbon} strokeOpacity=".53" />
-        <path d={lowerRibbon} strokeOpacity=".38" />
-      </g>
-    </svg>
-  );
-}
 
 export default function HeroModel({
   eyebrow, headline, description, model, modelAlt, rotationHint, primaryLink, secondaryLink,
@@ -72,7 +40,6 @@ export default function HeroModel({
       </div>
       {sourceUrl && (
         <div className={styles.stage}>
-          <LightTrails />
           <ModelViewer
             key={sourceUrl}
             model={{ sourceUrl, title: modelAlt || eyebrow || headline }}
