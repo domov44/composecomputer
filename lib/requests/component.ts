@@ -96,3 +96,65 @@ export async function getComponentBySlug(slug: string) {
 
   return { ...component, models };
 }
+
+export type BuildComponent = {
+  slug: string;
+  title: string;
+  componentCategories: { nodes: { name: string; slug: string }[] } | null;
+  componentGeneral: {
+    commercialName: string | null;
+    generation: string | null;
+    msrp: number | null;
+    currentPrice: number | null;
+    currency: string[] | null;
+    model3dGlb: { node: { mediaItemUrl: string } | null } | null;
+  } | null;
+  componentCpu: { cpuSocket: string | null; cpuMemoryTypes: string | string[] | null; cpuTdpW: number | null } | null;
+  componentMotherboard: {
+    motherboardSocket: string | null;
+    motherboardFormFactor: string | string[] | null;
+    motherboardMemoryType: string | string[] | null;
+  } | null;
+  componentGpu: { gpuPowerW: number | null; gpuLengthMm: number | null; recommendedPsuW: number | null } | null;
+};
+
+/** Every published component, with only the fields the configurator needs. */
+export async function getBuildComponents(): Promise<BuildComponent[]> {
+  const components: BuildComponent[] = [];
+  let after: string | null = null;
+
+  // WPGraphQL returns 100 entries at most per request.
+  do {
+    const data = await fetchAPI(
+      `
+        query GetBuildComponents($after: String) {
+          components(first: 100, after: $after) {
+            pageInfo { hasNextPage endCursor }
+            nodes {
+              slug
+              title
+              componentCategories { nodes { name slug } }
+              componentGeneral {
+                commercialName
+                generation
+                msrp
+                currentPrice
+                currency
+                model3dGlb { node { mediaItemUrl } }
+              }
+              componentCpu { cpuSocket cpuMemoryTypes cpuTdpW }
+              componentMotherboard { motherboardSocket motherboardFormFactor motherboardMemoryType }
+              componentGpu { gpuPowerW gpuLengthMm recommendedPsuW }
+            }
+          }
+        }
+      `,
+      { variables: { after } },
+    );
+    components.push(...(data?.components?.nodes ?? []));
+    const page: { hasNextPage: boolean; endCursor: string } | undefined = data?.components?.pageInfo;
+    after = page?.hasNextPage ? page.endCursor : null;
+  } while (after);
+
+  return components;
+}

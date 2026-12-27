@@ -1,0 +1,319 @@
+.root {
+  --ink: #0d2233;
+  --quiet: #46606f;
+  --line: rgba(13, 34, 51, 0.18);
+  --paper: #f4fafa;
+  display: grid;
+  grid-template-columns: minmax(380px, 5fr) 7fr;
+  color: var(--ink);
+  background: var(--paper);
+  font: 17px/1.5 var(--font-sofia), system-ui, sans-serif;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100svh;
+  padding: clamp(40px, 9vh, 96px) clamp(20px, 4vw, 64px) 40px;
+}
+
+.panel h2 {
+  margin: 0;
+  font-family: var(--font-bodoni), serif;
+  font-size: clamp(40px, 4.6vw, 68px);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-wrap: balance;
+  -webkit-font-smoothing: auto;
+}
+
+.intro {
+  max-width: 26em;
+  margin: 18px 0 32px;
+  color: var(--quiet);
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  border-top: 1px solid var(--line);
+}
+
+.step h3 {
+  margin: 0;
+  font: inherit;
+}
+
+.header {
+  display: grid;
+  grid-template-columns: 8.5em minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  width: 100%;
+  padding: 14px 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.header:disabled {
+  cursor: default;
+}
+
+.header:not(:disabled):hover .label {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.label,
+.name {
+  font-weight: 600;
+}
+
+.header:disabled .label,
+.hint {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.value,
+.name {
+  overflow-wrap: anywhere;
+}
+
+.body {
+  padding: 2px 0 22px;
+}
+
+.body fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.body .count {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 16px;
+}
+
+.count legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.option {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--line);
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.option:hover {
+  border-color: var(--ink);
+}
+
+.option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.option:has(:checked) {
+  border-color: var(--ink);
+  color: #fff;
+  background: var(--ink);
+}
+
+.option:has(:focus-visible),
+.root :focus-visible {
+  outline: 3px solid #1f7fe0;
+  outline-offset: 3px;
+}
+
+.price {
+  font-variant-numeric: tabular-nums;
+}
+
+.specs,
+.problem,
+.note {
+  font-size: 15px;
+}
+
+.specs,
+.problem {
+  grid-column: 1 / -1;
+}
+
+.option:not(:has(:checked)) :is(.specs, .price),
+.note {
+  color: var(--quiet);
+}
+
+.problem {
+  margin-top: 6px;
+  padding: 6px 10px;
+  color: #5a1a00;
+  background: #ffd9b8;
+}
+
+.note {
+  margin: 12px 0 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  margin-top: 16px;
+}
+
+.primary {
+  min-height: 46px;
+  padding: 0 22px;
+  color: #fff;
+  background: #1a6f8f;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary:hover {
+  background: #135a75;
+}
+
+.link,
+.actions a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+
+.link:hover,
+.actions a:hover {
+  text-decoration-color: currentColor;
+}
+
+.summary {
+  padding-top: 18px;
+  border-top: 1.5px solid var(--ink);
+}
+
+.root .summary:focus {
+  outline: none;
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  background: linear-gradient(#8fc9d8, #d6eeee 78%);
+}
+
+/* Night falls when the PC is switched on, as in the hero. */
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0b1c33, #2b5470 78%);
+  opacity: 0;
+  transition: opacity 1.6s 0.5s;
+}
+
+.stage[data-complete]::before {
+  opacity: 1;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+.status {
+  position: absolute;
+  right: 24px;
+  bottom: 20px;
+  left: 24px;
+  margin: 0;
+  color: var(--ink);
+  text-align: center;
+  pointer-events: none;
+}
+
+.stage[data-complete] .status {
+  color: #fff;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 860px) {
+  .root {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The model stays in view above the list. */
+  .stage {
+    z-index: 1;
+    order: -1;
+    height: 42svh;
+  }
+
+  .panel {
+    min-height: 0;
+    padding-top: 32px;
+  }
+
+  .header {
+    grid-template-columns: 7.2em minmax(0, 1fr);
+  }
+
+  /* Keep a focused control clear of the model. */
+  .panel :is(button, input, a) {
+    scroll-margin-top: calc(42svh + 16px);
+  }
+}
