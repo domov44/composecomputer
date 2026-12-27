@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getComponents } from "@/lib/requests/component";
 
+export const dynamic = "force-dynamic";
+
 export default async function ComponentsPage() {
   const components = await getComponents();
 
