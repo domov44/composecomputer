@@ -21,7 +21,6 @@ export const BLOCK_HERO_MODEL = `
     description
     model { node { mediaItemUrl } }
     modelAlt
-    autoRotate
     primaryLink { title url target }
     secondaryLink { title url target }
   }
