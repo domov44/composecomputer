@@ -10,7 +10,9 @@ type Props = {
 };
 
 export default function ModelViewer({ model, hero = false }: Props) {
-  const viewer = useRef<HTMLElement>(null);
+  const viewer = useRef<HTMLElement & {
+    getCameraOrbit?: () => { theta: number; phi: number };
+  }>(null);
   const [failed, setFailed] = useState(false);
   const [rotating, setRotating] = useState(false);
 
@@ -35,50 +37,70 @@ export default function ModelViewer({ model, hero = false }: Props) {
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
-    let manual = false;
+    let anchor: { theta: number; phi: number; x: number; y: number } | null = null;
     let x = 0;
     let y = 0;
 
     // Let model-viewer interpolate the actual camera, including the return to rest.
     const render = () => {
       frame = 0;
-      element.setAttribute("camera-orbit", `${-20 - x * 14}deg ${73 + y * 10}deg auto`);
+      const theta = anchor ? anchor.theta - (x - anchor.x) * 14 : -20 - x * 14;
+      const phi = anchor ? anchor.phi + (y - anchor.y) * 10 : 73 + y * 10;
+      element.setAttribute("camera-orbit", `${theta}deg ${phi}deg auto`);
       element.style.setProperty("translate", `${x * 1.6}% ${y * 1.8}%`);
     };
 
-    const move = (event: PointerEvent) => {
-      if (motion.matches || manual || event.buttons || event.pointerType !== "mouse") return;
+    const position = (event: PointerEvent) => {
       const rect = section.getBoundingClientRect();
-      x = 2 * (event.clientX - rect.left) / rect.width - 1;
-      y = 2 * (event.clientY - rect.top) / rect.height - 1;
+      return {
+        x: 2 * (event.clientX - rect.left) / rect.width - 1,
+        y: 2 * (event.clientY - rect.top) / rect.height - 1,
+      };
+    };
+
+    const move = (event: PointerEvent) => {
+      if (motion.matches || event.buttons || event.pointerType !== "mouse") return;
+      ({ x, y } = position(event));
       if (!frame) frame = requestAnimationFrame(render);
     };
 
     function reset(event: Event) {
       if (event instanceof PointerEvent && event.pointerType !== "mouse") return;
-      manual = false;
+      anchor = null;
       cancelAnimationFrame(frame);
       x = y = 0;
       render();
     }
 
-    // A drag takes over from hover until the mouse leaves the hero.
     function start(event: PointerEvent) {
       if (event.pointerType !== "mouse") return;
-      manual = true;
       cancelAnimationFrame(frame);
       frame = 0;
     }
 
+    // Resume parallax around the angle chosen by dragging, without snapping back.
+    const release = (event: PointerEvent) => {
+      if (motion.matches || event.pointerType !== "mouse") return;
+      const orbit = element.getCameraOrbit?.();
+      if (!orbit) return;
+      anchor = {
+        theta: orbit.theta * 180 / Math.PI,
+        phi: orbit.phi * 180 / Math.PI,
+        ...position(event),
+      };
+    };
+
     section.addEventListener("pointermove", move);
     section.addEventListener("pointerleave", reset);
     element.addEventListener("pointerdown", start);
+    element.addEventListener("pointerup", release);
     motion.addEventListener("change", reset);
     return () => {
       cancelAnimationFrame(frame);
       section.removeEventListener("pointermove", move);
       section.removeEventListener("pointerleave", reset);
       element.removeEventListener("pointerdown", start);
+      element.removeEventListener("pointerup", release);
       motion.removeEventListener("change", reset);
     };
   }, [hero, failed]);
