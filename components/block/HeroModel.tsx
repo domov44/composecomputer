@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ModelViewer from "../ModelViewer";
 import styles from "./HeroModel.module.css";
 
@@ -26,21 +27,18 @@ export default function HeroModel({
         {description && <p className={styles.description}>{description}</p>}
         <div className={styles.actions}>
           {[primaryLink, secondaryLink].map((link, index) => link?.url && (
-            <a key={index} href={link.url} target={link.target || undefined}
+            <Link key={index} href={link.url} target={link.target || undefined}
               rel={link.target === "_blank" ? "noopener noreferrer" : undefined}>
               {link.title || link.url}
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
                 <path d="M3 12h17m-7-7 7 7-7 7" />
               </svg>
-            </a>
+            </Link>
           ))}
         </div>
       </div>
       {sourceUrl && (
         <div className={styles.stage}>
-          <div className={styles.panel} aria-hidden="true">
-            <div className={styles.orbit} />
-          </div>
           <ModelViewer
             key={sourceUrl}
             model={{ sourceUrl, title: modelAlt || eyebrow || headline }}

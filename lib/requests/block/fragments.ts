@@ -9,6 +9,7 @@ export const BLOCK_SECTION_TEXT_TEXT = `
             button {
               title
               url
+              target
             }
           }
         }
