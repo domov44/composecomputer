@@ -9,6 +9,7 @@ export const BLOCK_SECTION_TEXT_TEXT = `
             button {
               title
               url
+              target
             }
           }
         }
@@ -21,7 +22,6 @@ export const BLOCK_HERO_MODEL = `
     description
     model { node { mediaItemUrl } }
     modelAlt
-    autoRotate
     primaryLink { title url target }
     secondaryLink { title url target }
   }
