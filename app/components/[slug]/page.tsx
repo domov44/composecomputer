@@ -64,10 +64,10 @@ export default async function ComponentPage({ params }: Props) {
         <p className="component-eyebrow">Fiche composant</p>
         <h1>{component.title}</h1>
         <div className="component-tags" aria-label="Marques et catégories">
-          {brands.map((brand) => (
+          {brands.map((brand: any) => (
             <span className="component-tag" key={brand.slug}>{brand.name}</span>
           ))}
-          {categories.map((category) => (
+          {categories.map((category: any) => (
             <span className="component-tag component-tag-muted" key={category.slug}>
               {category.name}
             </span>
@@ -90,7 +90,7 @@ export default async function ComponentPage({ params }: Props) {
 
         {models.length > 0 ? (
           <div className="component-model-grid">
-            {models.map((model) => (
+            {models.map((model: any) => (
               <article className="component-model-card" key={model.id}>
                 <ModelViewer model={model} />
                 <div className="component-model-caption">
@@ -148,8 +148,8 @@ export default async function ComponentPage({ params }: Props) {
           </div>
         </div>
         <dl className="component-info-grid">
-          <div><dt>Marque</dt><dd>{brands.map((brand) => brand.name).join(", ") || "—"}</dd></div>
-          <div><dt>Catégorie</dt><dd>{categories.map((category) => category.name).join(", ") || "—"}</dd></div>
+          <div><dt>Marque</dt><dd>{brands.map((brand: any) => brand.name).join(", ") || "—"}</dd></div>
+          <div><dt>Catégorie</dt><dd>{categories.map((category: any) => category.name).join(", ") || "—"}</dd></div>
           <div><dt>Slug</dt><dd>{component.slug}</dd></div>
           <div><dt>Identifiant WordPress</dt><dd>{component.databaseId}</dd></div>
           <div><dt>Publié le</dt><dd>{formatDate(component.date)}</dd></div>

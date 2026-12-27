@@ -17,7 +17,7 @@ export async function getAllPagesWithSlug() {
   return data?.pages;
 }
 
-export async function getPreviewPage(id, idType = "DATABASE_ID") {
+export async function getPreviewPage(id: string | number, idType: string = "DATABASE_ID") {
   const data = await fetchAPI(
     `
     query PreviewPage($id: ID!, $idType: PageIdType!) {
@@ -36,7 +36,7 @@ export async function getPreviewPage(id, idType = "DATABASE_ID") {
 }
 
 
-export async function getPage(slug, preview, previewData) {
+export async function getPage(slug: string, preview = false, previewData?: any) {
   const pagePreview = preview && previewData?.page;
 
   const isId = Number.isInteger(Number(slug));

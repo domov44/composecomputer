@@ -1,5 +1,5 @@
 import TextTextSection from "../block/SectionTextText";
-export default function ComponentAdapter({ data, typename }) {
+export default function ComponentAdapter({ data, typename }: { data: any; typename: string }) {
     console.log('data', data)
     console.log('typename', typename)
     switch (typename) {

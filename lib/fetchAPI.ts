@@ -1,7 +1,8 @@
 const API_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL;
 
-export async function fetchAPI(query = "", { variables }: Record<string, any> = {}) {
-    const headers = { "Content-Type": "application/json" };
+export async function fetchAPI(query: string = "", { variables }: { variables?: Record<string, unknown> } = {}) {
+    if (!API_URL) throw new Error("NEXT_PUBLIC_WORDPRESS_API_URL is not configured");
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
 
     if (process.env.WORDPRESS_AUTH_REFRESH_TOKEN) {
         headers["Authorization"] =

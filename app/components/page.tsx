@@ -8,17 +8,17 @@ export default async function ComponentsPage() {
     <main>
       <h1>Composants</h1>
       <ul>
-        {components.map((component) => (
+        {components.map((component: any) => (
           <li key={component.id}>
             <Link href={`/components/${component.slug}`}>{component.title}</Link>
             {component.componentBrands?.nodes?.length > 0 && (
               <span>
-                {" "}— {component.componentBrands.nodes.map((brand) => brand.name).join(", ")}
+                {" "}— {component.componentBrands.nodes.map((brand: any) => brand.name).join(", ")}
               </span>
             )}
             {component.componentCategories?.nodes?.length > 0 && (
               <span>
-                {" "}— {component.componentCategories.nodes.map((category) => category.name).join(", ")}
+                {" "}— {component.componentCategories.nodes.map((category: any) => category.name).join(", ")}
               </span>
             )}
           </li>

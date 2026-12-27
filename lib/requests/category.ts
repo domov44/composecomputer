@@ -17,7 +17,7 @@ export async function getAllCategoriesWithSlug() {
 }
 
 
-export async function getCategory(slug) {
+export async function getCategory(slug: string) {
   
     const data = await fetchAPI(
       `
