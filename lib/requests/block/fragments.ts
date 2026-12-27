@@ -13,3 +13,16 @@ export const BLOCK_SECTION_TEXT_TEXT = `
           }
         }
 `;
+
+export const BLOCK_HERO_MODEL = `
+  ... on BlocksContentHeroModelLayout {
+    eyebrow
+    headline
+    description
+    model { node { mediaItemUrl } }
+    modelAlt
+    autoRotate
+    primaryLink { title url target }
+    secondaryLink { title url target }
+  }
+`;
