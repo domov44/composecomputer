@@ -1,10 +1,7 @@
 import Link from "next/link";
-import { Bodoni_Moda, Sofia_Sans } from "next/font/google";
+import { bodoni, sofia } from "@/lib/fonts";
 import Lighthouse from "../lighthouse/Lighthouse";
 import styles from "./HeroModel.module.css";
-
-const bodoni = Bodoni_Moda({ subsets: ["latin"], style: "italic", axes: ["opsz"], variable: "--font-bodoni" });
-const sofia = Sofia_Sans({ subsets: ["latin"], variable: "--font-sofia" });
 
 type HeroLink = { url: string; title: string; target?: string | null };
 
