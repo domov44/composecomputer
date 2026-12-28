@@ -47,9 +47,19 @@ WordPress est la seule source des données : aucune pièce, aucun prix, aucune c
 
 Le WordPress est celui du site en ligne : toute modification d'une fiche est visible aussitôt. Ne change rien dedans sans demande de l'utilisateur, et donne la source des caractéristiques et des prix que tu saisis.
 
+### Créer une fiche composant
+
+1. Vérifie dans l'API que la pièce n'existe pas déjà.
+2. Si la marque est nouvelle, crée-la et coche ses catégories compatibles. Sinon WordPress refuse d'enregistrer les champs de la fiche, sans message clair.
+3. Enregistre d'abord la fiche avec sa catégorie et sa marque : les champs techniques n'apparaissent qu'ensuite. Remplis-les, puis enregistre à nouveau.
+4. Prends comme modèle une fiche de la même catégorie. Les prix sont en USD, car le site n'additionne pas deux devises.
+5. Relis la fiche par GraphQL. L'introspection est désactivée : les noms des champs sont dans `lib/requests/component.ts`.
+
+Sans prix actuel, remplis seulement le prix de lancement (`msrp`) : le site l'affiche à la place. Sans mesure de FPS, laisse le champ vide ou signale clairement l'estimation à l'utilisateur.
+
 ## Ajouter quelque chose
 
-- **Une pièce** : crée sa fiche dans WordPress, avec son GLB. Aucun code à écrire si sa catégorie est déjà gérée.
+- **Une pièce** : crée sa fiche dans WordPress (étapes ci-dessus), avec son GLB. Aucun code à écrire si sa catégorie est déjà gérée.
 - **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS` et `VIEWS` (`scene.ts`).
 - **Une règle de compatibilité** : ajoute une entrée dans `RULES`, et un test. Si une donnée manque, la règle renvoie `undefined`, pas une erreur.
 - **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`.
@@ -67,7 +77,8 @@ GLB à l'échelle réelle, en mètres. Les pièces s'assemblent avec des nœuds 
 
 - Si une pièce est mal placée, corrige les nœuds de son GLB, pas la position dans le code. Les positions de `MOUNTS` ne servent qu'aux modèles sans nœuds.
 - Les GLB vivent dans WordPress. Ne les commite jamais.
-- Pour poser ou vérifier les nœuds, lis `.agents/skills/pc-part-anchors/SKILL.md`. Son script `scripts/anchors.mjs` mesure un GLB, ajoute les nœuds et les contrôle.
+- Pour créer ou modifier un modèle, lis `.agents/skills/pc-part-anchors/SKILL.md` : style attendu, modèles de référence, nœuds. Son script `scripts/anchors.mjs` pose et contrôle les nœuds, `scripts/render.mjs` fait des rendus.
+- Les modèles finis se livrent dans `model3d/`, ignoré par Git.
 - Si tu ajoutes ou renommes un nœud dans `scene.ts`, mets à jour le skill dans le même commit.
 
 ## Estimations

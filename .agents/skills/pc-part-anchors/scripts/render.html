@@ -1,0 +1,23 @@
+<!doctype html><body style="margin:0;background:#cfd3d8"><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from "three";import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
+const o=JSON.parse(decodeURIComponent(location.hash.slice(1)));
+try{
+const W=1800,C=o.views.length>1?(o.views.length>4?3:2):1,R=Math.ceil(o.views.length/C),w=W/C,h=Math.round(w*.72);
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,h*R);document.body.append(r.domElement);r.setScissorTest(true);r.toneMapping=T.NeutralToneMapping;r.shadowMap.enabled=true;
+const s=new T.Scene();s.background=new T.Color(0xcfd3d8);const p=new T.PMREMGenerator(r);s.environment=p.fromScene(new RoomEnvironment(),.03).texture;
+const L=new GLTFLoader(),M={};
+for(const [k,f] of Object.entries(o.files)){const g=await L.loadAsync("/file?p="+encodeURIComponent(f));M[k]=g.scene;}
+const fit=(host,slot,m)=>{const a=host?.getObjectByName(slot),b=m.getObjectByName("plug");if(!a||!b)throw Error("ancrage manquant "+slot);host.updateMatrixWorld(true);m.updateMatrixWorld(true);m.applyMatrix4(a.matrixWorld.clone().multiply(b.matrixWorld.clone().invert()));m.updateMatrixWorld(true)};
+if(M.case&&M.motherboard)fit(M.case,"slot_motherboard",M.motherboard);
+if(M.case&&M.psu)fit(M.case,"slot_psu",M.psu);
+if(M.motherboard){for(const k of ["cpu","gpu"])if(M[k])fit(M.motherboard,"slot_"+k,M[k]);if(M.ram){const c=M.ram.clone();fit(M.motherboard,"slot_ram_1",M.ram);M.ram2=c;fit(M.motherboard,"slot_ram_2",c)}}
+const root=new T.Group();s.add(root);for(const m of Object.values(M))root.add(m);
+const hide=o.hide&&new RegExp(o.hide,"i");root.traverse(n=>{if(hide&&hide.test(n.name))n.visible=false;if(n.isMesh){n.castShadow=!/glass|mesh|grille/i.test(n.name);n.receiveShadow=true}});
+const b=new T.Box3().setFromObject(root),c=o.focus?new T.Vector3(...o.focus.slice(0,3).map(v=>v/1000)):b.getCenter(new T.Vector3()),rad=o.focus?o.focus[3]/1000:b.getSize(new T.Vector3()).length()/2;
+const cam=new T.PerspectiveCamera(26,w/h,rad/100,rad*40);const k=new T.DirectionalLight(0xffffff,3);s.add(k,k.target);k.castShadow=true;k.shadow.mapSize.setScalar(2048);Object.assign(k.shadow.camera,{left:-rad*1.5,right:rad*1.5,top:rad*1.5,bottom:-rad*1.5,near:.001,far:rad*12});k.shadow.normalBias=rad*.004;k.target.position.copy(c);
+o.views.forEach(([az,el],i)=>{const A=az*Math.PI/180,E=el*Math.PI/180,d=new T.Vector3(Math.sin(A)*Math.cos(E),Math.sin(E),Math.cos(A)*Math.cos(E));cam.up.set(0,1,0);if(Math.abs(el)>89)cam.up.set(0,0,el>0?-1:1);
+cam.position.copy(c).addScaledVector(d,rad/Math.sin(13*Math.PI/180));cam.lookAt(c);k.position.copy(c).addScaledVector(d,rad*3).add(new T.Vector3(rad*1.2,rad*2,rad*.6));
+const x=(i%C)*w,y=(R-1-Math.floor(i/C))*h;r.setViewport(x,y,w,h);r.setScissor(x,y,w,h);r.render(s,cam)});
+window.done="ok "+W+"x"+h*R}catch(e){window.done="ERREUR "+(e.stack||e)}
+</script>
