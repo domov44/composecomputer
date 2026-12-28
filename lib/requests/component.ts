@@ -122,10 +122,18 @@ export type BuildComponent = {
   } | null;
   componentMotherboard: {
     motherboardSocket: string[] | null;
+    motherboardSocketCount: number | null;
     motherboardFormFactor: string[] | null;
     motherboardMemoryType: string[] | null;
+    motherboardDimmCount: number | null;
+    motherboardMemoryMaxGb: number | null;
+    motherboardEccUnbuffered: boolean | null;
+    motherboardEccRegistered: boolean | null;
+    motherboardPcieX16Count: number | null;
   } | null;
   componentGpu: {
+    gpuCoolingType: string[] | null;
+    gpuSlotWidth: number | null;
     gpuPowerW: number | null;
     gpuLengthMm: number | null;
     recommendedPsuW: number | null;
@@ -141,6 +149,7 @@ export type BuildComponent = {
   } | null;
   componentRam: {
     ramMemoryType: string[] | null;
+    ramFormFactor: string[] | null;
     /** One stick, not the kit. */
     ramModuleCapacityGb: number | null;
     ramSpeedMts: number | null;
@@ -149,11 +158,28 @@ export type BuildComponent = {
     ramExpo: boolean | null;
   } | null;
   componentCase: {
+    caseType: string[] | null;
+    caseHeightMm: number | null;
     caseMotherboardFormFactors: string[] | null;
     caseMaxGpuLengthMm: number | null;
+    /** All the expansion slots of the case. */
+    caseMaxGpuSlots: number | null;
+    casePsuFormFactors: string[] | null;
+    casePsuCount: number | null;
     caseMaxPsuLengthMm: number | null;
   } | null;
-  componentPsu: { psuPowerW: number | null; psuLengthMm: number | null; psuEfficiency: string[] | null } | null;
+  componentPcieSwitch: {
+    pcieSwitchPcieVersion: string | null;
+    pcieSwitchGpuPorts: number | null;
+    pcieSwitchMotherboardFormFactors: string[] | null;
+    pcieSwitchPowerW: number | null;
+  } | null;
+  componentPsu: {
+    psuFormFactor: string[] | null;
+    psuPowerW: number | null;
+    psuLengthMm: number | null;
+    psuEfficiency: string[] | null;
+  } | null;
 };
 
 export async function getBuildComponents(): Promise<BuildComponent[]> {
@@ -180,13 +206,16 @@ export async function getBuildComponents(): Promise<BuildComponent[]> {
                 model3dGlb { node { mediaItemUrl } }
               }
               componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels cpuGamingFps cpuL3TotalMb }
-              componentMotherboard { motherboardSocket motherboardFormFactor motherboardMemoryType }
-              componentGpu { gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs
+              componentMotherboard { motherboardSocket motherboardSocketCount motherboardFormFactor motherboardMemoryType
+                motherboardDimmCount motherboardMemoryMaxGb motherboardEccUnbuffered motherboardEccRegistered motherboardPcieX16Count
+              }
+              componentGpu { gpuCoolingType gpuSlotWidth gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs
                 gamingFps1080p gamingFps1440p gamingFps4k gamingRtFps1080p gamingRtFps1440p gamingRtFps4k gamingFpsSource
               }
-              componentRam { ramMemoryType ramModuleCapacityGb ramSpeedMts ramCasLatency ramXmp ramExpo }
-              componentCase { caseMotherboardFormFactors caseMaxGpuLengthMm caseMaxPsuLengthMm }
-              componentPsu { psuPowerW psuLengthMm psuEfficiency }
+              componentRam { ramMemoryType ramFormFactor ramModuleCapacityGb ramSpeedMts ramCasLatency ramXmp ramExpo }
+              componentCase { caseType caseHeightMm caseMotherboardFormFactors caseMaxGpuLengthMm caseMaxGpuSlots casePsuFormFactors casePsuCount caseMaxPsuLengthMm }
+              componentPcieSwitch { pcieSwitchPcieVersion pcieSwitchGpuPorts pcieSwitchMotherboardFormFactors pcieSwitchPowerW }
+              componentPsu { psuFormFactor psuPowerW psuLengthMm psuEfficiency }
             }
           }
         }

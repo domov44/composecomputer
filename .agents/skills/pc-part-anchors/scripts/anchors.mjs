@@ -4,18 +4,23 @@ import fs from "node:fs";
 import path from "node:path";
 
 const H = Math.SQRT1_2;
+/** Noms admis par type. Un emplacement en plusieurs exemplaires porte un numéro, à partir de 1. */
 const TYPES = {
-  case: ["slot_motherboard", "slot_psu"],
-  motherboard: ["plug", "slot_cpu", "slot_cpu_pin_1", "slot_ram_1", "slot_ram_2", "slot_gpu"],
-  cpu: ["plug", "plug_pin_1"], ram: ["plug"], gpu: ["plug"], psu: ["plug"],
+  case: /^slot_(motherboard|psu(_\d+)?|gpu_\d+|pcie-switch)$/,
+  motherboard: /^(plug|slot_cpu(_\d+)?(_pin_1)?|slot_ram_\d+|slot_gpu(_\d+)?)$/,
+  cpu: /^plug(_pin_1)?$/, ram: /^plug$/, gpu: /^plug$/, psu: /^plug$/, "pcie-switch": /^plug$/,
 };
-const ROTATIONS = {
-  slot_motherboard: [0.5, -0.5, 0.5, 0.5],
-  slot_cpu: [-H, 0, 0, H],
-  slot_ram_1: [0, -H, 0, H],
-  slot_ram_2: [0, -H, 0, H],
+/** Au moins un nom par ligne doit être présent. */
+const REQUIRED = {
+  case: [["slot_motherboard"], ["slot_psu", "slot_psu_1"]],
+  motherboard: [["plug"], ["slot_cpu", "slot_cpu_1"], ["slot_ram_1"], ["slot_ram_2"]],
+  cpu: [["plug"], ["plug_pin_1"]], ram: [["plug"]], gpu: [["plug"]], psu: [["plug"]], "pcie-switch": [["plug"]],
 };
-const NAMES = [...new Set(Object.values(TYPES).flat())];
+const ROTATIONS = { slot_motherboard: [0.5, -0.5, 0.5, 0.5], slot_cpu: [-H, 0, 0, H], slot_ram: [0, -H, 0, H] };
+const rotationOf = (name) => (name.endsWith("_pin_1") ? undefined : ROTATIONS[name.replace(/_\d+$/, "")]);
+const isAnchor = (name) => Object.values(TYPES).some((pattern) => pattern.test(name ?? ""));
+/** Un serveur a sa carte mère à plat : les rotations de la convention des tours ne s'y appliquent pas. */
+const isServer = (names) => names.some((name) => ["slot_cpu_1", "slot_gpu_1", "slot_pcie-switch"].includes(name));
 const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 const fail = (text) => { console.error(`ERREUR : ${text}`); process.exit(1); };
@@ -111,7 +116,7 @@ function pieces({ points, index, mode }) {
   return [...groups.values()];
 }
 
-const anchorsOf = (glb) => glb.json.nodes.map((node, index) => ({ node, index })).filter(({ node }) => NAMES.includes(node.name));
+const anchorsOf = (glb) => glb.json.nodes.map((node, index) => ({ node, index })).filter(({ node }) => isAnchor(node.name));
 
 function measure(file, words) {
   const glb = read(file), list = meshes(glb), all = box(list.flatMap((m) => m.points));
@@ -131,17 +136,20 @@ function add(input, output, type, entries) {
   if (path.resolve(input) === path.resolve(output)) fail("écris dans un nouveau fichier, garde l'original");
   const glb = read(input);
   for (const entry of entries) {
-    const [name, text = ""] = entry.split("=");
+    const [name, value = ""] = entry.split("=");
+    const [text, turn] = value.split("@");
+    const rotation = turn ? turn.split(",").map(Number) : rotationOf(name);
     const at = text.split(",").map(Number);
-    if (!TYPES[type].includes(name)) fail(`${name} n'existe pas pour ${type} (attendu : ${TYPES[type].join(", ")})`);
+    if (!TYPES[type].test(name)) fail(`${name} n'existe pas pour ${type} (attendu : ${TYPES[type].source})`);
     if (at.length !== 3 || text.split(",").some((n) => !n.trim()) || !at.every(Number.isFinite)) fail(`${entry} : écris ${name}=x,y,z en mm`);
+    if (rotation && (rotation.length !== 4 || Math.abs(Math.hypot(...rotation) - 1) > 0.001)) fail(`${entry} : la rotation est un quaternion unitaire, @x,y,z,w`);
     const same = glb.json.nodes.filter((node) => node.name === name);
     if (same.length > 1 || same.some((node) => node.mesh !== undefined || node.children?.length)) fail(`le nom ${name} est déjà pris par un objet du modèle, renomme cet objet`);
     if (same.length && !glb.scene.nodes.includes(glb.json.nodes.indexOf(same[0]))) fail(`${name} existe déjà, mais sous un parent : retire-le de l'export`);
     const node = same[0] ?? {};
     if (!same.length) glb.scene.nodes.push(glb.json.nodes.push(node) - 1);
     delete node.matrix; delete node.scale; delete node.rotation;
-    Object.assign(node, { name, translation: at.map((n) => +(n / 1000).toFixed(6)) }, ROTATIONS[name] && { rotation: ROTATIONS[name] });
+    Object.assign(node, { name, translation: at.map((n) => +(n / 1000).toFixed(6)) }, rotation && { rotation });
   }
   let json = Buffer.from(JSON.stringify(glb.json));
   json = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 32)]);
@@ -154,31 +162,37 @@ function add(input, output, type, entries) {
 
 function check(file, type) {
   const glb = read(file), found = anchorsOf(glb), errors = [];
-  for (const name of TYPES[type]) {
-    const same = found.filter(({ node }) => node.name === name);
-    if (same.length !== 1) { errors.push(`${name} : ${same.length ? "en double" : "absent"}`); continue; }
-    const [{ node, index }] = same;
+  const names = found.map(({ node }) => node.name), server = isServer(names);
+  for (const any of REQUIRED[type]) if (!any.some((name) => names.includes(name))) errors.push(`${any.join(" ou ")} : absent`);
+  for (const { node, index } of found) {
+    const { name } = node;
+    if (!TYPES[type].test(name)) { errors.push(`${name} : en trop pour ${type}`); continue; }
+    if (names.indexOf(name) !== names.lastIndexOf(name)) errors.push(`${name} : en double`);
     if (!glb.scene.nodes.includes(index)) errors.push(`${name} : doit être à la racine de la scène, sans parent`);
     if (node.mesh !== undefined) errors.push(`${name} : doit être un objet vide`);
-    const m = local(node), want = local({ rotation: ROTATIONS[name] });
+    const number = /^slot_[a-z]+_(\d+)$/.exec(name);
+    if (number && +number[1] > 1 && ![+number[1] - 1, ...(number[1] === "2" ? [""] : [])].some((n) => names.includes(name.replace(/_\d+$/, n === "" ? "" : `_${n}`)))) errors.push(`${name} : il manque le numéro d'avant`);
+    if (/^slot_cpu(_\d+)?$/.test(name) && !names.includes(`${name}_pin_1`)) errors.push(`${name}_pin_1 : absent`);
+    const m = local(node), want = local(server ? { rotation: node.rotation } : { rotation: rotationOf(name) });
     if ([0, 1, 2, 4, 5, 6, 8, 9, 10].some((i) => Math.abs(m[i] - want[i]) > 0.001)) errors.push(`${name} : rotation ou échelle différente de la convention`);
   }
-  for (const { node } of found) if (!TYPES[type].includes(node.name)) errors.push(`${node.name} : en trop pour ${type}`);
-  const pin = pinOf(glb, type);
-  if (pin && Math.min(...pin.map(Math.abs)) < 10) errors.push(`détrompeur à ${show(pin)} mm du centre : il doit être dans un coin`);
+  for (const name of type === "cpu" ? ["plug"] : names.filter((name) => /^slot_cpu(_\d+)?$/.test(name))) {
+    const pin = pinOf(glb, name);
+    if (pin && Math.min(...pin.map(Math.abs)) < 10) errors.push(`${name} : détrompeur à ${show(pin)} mm du centre, il doit être dans un coin`);
+    else if (pin) console.log(`${name} : détrompeur ${cornerOf(pin)}`);
+  }
   if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
-  console.log(`OK : ${path.basename(file)} (${type}) a ses ancrages : ${TYPES[type].join(", ")}`);
-  if (pin) console.log(`détrompeur ${cornerOf(pin)}`);
+  console.log(`OK : ${path.basename(file)} (${type}) a ses ancrages : ${names.join(", ")}`);
 }
 
 const atOf = (glb, name) => anchorsOf(glb).find(({ node }) => node.name === name)?.node.translation;
 
 /** Position du détrompeur autour de son ancrage, vue de face : [vers la droite, vers le haut], en mm. */
-function pinOf(glb, type) {
-  const [center, pin] = (type === "cpu" ? ["plug", "plug_pin_1"] : ["slot_cpu", "slot_cpu_pin_1"]).map((name) => atOf(glb, name));
+function pinOf(glb, anchor) {
+  const [center, pin] = [anchor, `${anchor}_pin_1`].map((name) => atOf(glb, name));
   if (!center || !pin) return null;
   const [x, y, z] = pin.map((n, i) => (n - center[i]) * 1000);
-  return type === "cpu" ? [x, y] : [x, -z];
+  return anchor === "plug" ? [x, y] : [x, -z];
 }
 
 const cornerOf = ([x, y]) => `${y > 0 ? "en haut" : "en bas"} à ${x > 0 ? "droite" : "gauche"}`;
@@ -190,9 +204,9 @@ function join(host, part, name) {
   if (!name?.startsWith("slot_") || !slot) fail(`${name} absent de ${host}`);
   if (!plug) fail(`plug absent de ${part}`);
   let turn = 0;
-  if (name === "slot_cpu") {
-    const to = pinOf(receiver, "motherboard"), from = pinOf(piece, "cpu");
-    if (!to || !from) fail("slot_cpu_pin_1 ou plug_pin_1 absent : le sens du processeur est inconnu");
+  if (/^slot_cpu(_\d+)?$/.test(name)) {
+    const to = pinOf(receiver, name), from = pinOf(piece, "plug");
+    if (!to || !from) fail("détrompeur du socket ou du processeur absent : le sens du processeur est inconnu");
     turn = Math.round((Math.atan2(to[1], to[0]) - Math.atan2(from[1], from[0])) / (Math.PI / 2));
     console.log(`détrompeur ${cornerOf(from)} sur le processeur, ${cornerOf(to)} sur le socket : tourné de ${((turn * 90 + 540) % 360) - 180}° (positif = sens antihoraire)`);
   }
@@ -210,4 +224,4 @@ if (command === "measure" && args[0]) measure(args[0], args[1]);
 else if (command === "add" && args.length > 3) add(args[0], args[1], typed(args[2]), args.slice(3));
 else if (command === "check" && args.length === 2) check(args[0], typed(args[1]));
 else if (command === "join" && args.length === 3) join(...args);
-else fail("usage :\n  measure <glb> [filtre nœud ou matériau]\n  add <entrée.glb> <sortie.glb> <type> nom=x,y,z …\n  check <glb> <type>\n  join <receveur.glb> <pièce.glb> <slot_…>");
+else fail("usage :\n  measure <glb> [filtre nœud ou matériau]\n  add <entrée.glb> <sortie.glb> <type> nom=x,y,z[@qx,qy,qz,qw] …\n  check <glb> <type>\n  join <receveur.glb> <pièce.glb> <slot_…>");

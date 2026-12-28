@@ -2,7 +2,7 @@
 import ComponentAdapter, { type ContentBlock } from '@/components/adapter/componentAdapter';
 import { getPage } from '@/lib/requests/web_page';
 import Configurator from '@/components/configurator/Configurator';
-import { parseConfig, toSteps } from '@/lib/configurator';
+import { parseConfig, readCounts, toSteps } from '@/lib/configurator';
 import { toModels } from '@/lib/localAi';
 import { getAiModels } from '@/lib/requests/aiModel';
 import { getBuildComponents } from '@/lib/requests/component';
@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page({ searchParams }: PageProps<'/'>) {
-  const [data, components, aiModels, { config, sticks }] = await Promise.all([
+  const [data, components, aiModels, params] = await Promise.all([
     getPage('home'),
     // The page still works without the configurator.
     getBuildComponents().catch((error) => {
@@ -56,8 +56,8 @@ export default async function Page({ searchParams }: PageProps<'/'>) {
     <Configurator
       steps={steps}
       models={toModels(aiModels)}
-      initial={typeof config === 'string' ? parseConfig(steps, config) : {}}
-      initialSticks={sticks === '1' ? 1 : 2}
+      initial={typeof params.config === 'string' ? parseConfig(steps, params.config) : {}}
+      initialCounts={readCounts(params)}
     />
   );
 

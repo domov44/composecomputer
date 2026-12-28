@@ -28,6 +28,8 @@ function formatDate(value?: string | null) {
 
 function formatPrice(value?: number | null, currency?: string[] | null) {
   if (value == null) return "—";
+  // Sold with another part.
+  if (value === 0) return "Inclus";
   const code = currency?.[0];
   if (code && /^[A-Z]{3}$/.test(code)) {
     try {
