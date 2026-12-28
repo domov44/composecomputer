@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { conflict, formatPrice, partOf, settle, STICKS, totals, type Selection, type Step, type Sticks } from "@/lib/configurator";
 import { bodoni, sofia } from "@/lib/fonts";
 import BuildStage from "./BuildStage";
+import LocalAi from "./LocalAi";
 import type { Build } from "./scene";
 import styles from "./Configurator.module.css";
 
@@ -27,6 +28,8 @@ export default function Configurator({ steps, initial, initialSticks }: {
   const chosen = steps.flatMap((step) => partOf(step, selection) ?? []);
   const complete = chosen.length === steps.length;
   const next = nextStep(steps, selection);
+  const pick = (id: string) => partOf(steps.find((step) => step.id === id), selection);
+  const gpu = pick("gpu");
   const sums = totals(chosen.map((part) => ({ part, count: part.slug === selection.ram ? sticks : 1 })));
   const unpriced = chosen.filter((part) => !part.price).length;
 
@@ -76,113 +79,115 @@ export default function Configurator({ steps, initial, initialSticks }: {
   }
 
   return (
-    <section id="build" ref={root} className={`${styles.root} ${bodoni.variable} ${sofia.variable}`} aria-labelledby="build-title">
-      <div className={styles.panel}>
-        <h2 id="build-title">Make your build</h2>
-        <p className={styles.intro}>Start with the case. Every part you choose goes straight into the 3D model.</p>
+    <>
+      <section id="build" ref={root} className={`${styles.root} ${bodoni.variable} ${sofia.variable}`} aria-labelledby="build-title">
+        <div className={styles.panel}>
+          <h2 id="build-title">Make your build</h2>
+          <p className={styles.intro}>Start with the case. Every part you choose goes straight into the 3D model.</p>
 
-        <ol className={styles.steps}>
-          {steps.map((step) => {
-            const part = partOf(step, selection);
-            const locked = Boolean(step.needs && !selection[step.needs]);
-            const expanded = open === step.id;
-            const support = steps.find(({ id }) => id === step.needs);
-            const gpu = partOf(steps.find(({ id }) => id === "gpu"), selection);
+          <ol className={styles.steps}>
+            {steps.map((step) => {
+              const part = partOf(step, selection);
+              const locked = Boolean(step.needs && !selection[step.needs]);
+              const expanded = open === step.id;
+              const support = steps.find(({ id }) => id === step.needs);
 
-            return (
-              <li key={step.id} className={styles.step}>
-                <h3>
-                  <button type="button" className={styles.header} data-step={step.id} disabled={locked}
-                    aria-expanded={expanded} aria-controls={`build-${step.id}`}
-                    onClick={() => setOpen(expanded ? null : step.id)}>
-                    <span className={styles.label}>{step.label}</span>
-                    <span className={part ? styles.value : styles.hint}>
-                      {part ? `${part.name}${step.id === "ram" ? `, ${countLabel(sticks)}` : ""}` : (locked ? `Needs a ${support?.label.toLowerCase()}` : "Not chosen yet")}
-                    </span>
-                  </button>
-                </h3>
+              return (
+                <li key={step.id} className={styles.step}>
+                  <h3>
+                    <button type="button" className={styles.header} data-step={step.id} disabled={locked}
+                      aria-expanded={expanded} aria-controls={`build-${step.id}`}
+                      onClick={() => setOpen(expanded ? null : step.id)}>
+                      <span className={styles.label}>{step.label}</span>
+                      <span className={part ? styles.value : styles.hint}>
+                        {part ? `${part.name}${step.id === "ram" ? `, ${countLabel(sticks)}` : ""}` : (locked ? `Needs a ${support?.label.toLowerCase()}` : "Not chosen yet")}
+                      </span>
+                    </button>
+                  </h3>
 
-                <div id={`build-${step.id}`} className={styles.body} hidden={!expanded}>
-                  <fieldset>
-                    <legend className={styles.srOnly}>{step.label}</legend>
-                    {step.parts.map((option) => {
-                      const problem = conflict(steps, selection, step, option);
-                      return (
-                        <label key={option.slug} className={styles.option}>
-                          <input type="radio" name={`build-${step.id}`} value={option.slug}
-                            checked={selection[step.id] === option.slug}
-                            onChange={() => change({ ...selection, [step.id]: option.slug })} />
-                          <span className={styles.name}>{option.name}</span>
-                          <span className={styles.price}>{option.price ? `${formatPrice(option.price)}${step.id === "ram" ? " per stick" : ""}` : "No price yet"}</span>
-                          {option.specs.length > 0 && <span className={styles.specs}>{option.specs.join(", ")}</span>}
-                          {problem && <span className={styles.problem}>{problem}</span>}
-                          {!option.model && <span className={styles.specs}>No 3D model for this part</span>}
-                        </label>
-                      );
-                    })}
-                  </fieldset>
-
-                  {step.id === "ram" && part && (
-                    <fieldset className={styles.count}>
-                      <legend>How many sticks?</legend>
-                      {STICKS.map((count) => (
-                        <label key={count} className={styles.option}>
-                          <input type="radio" name="build-sticks" value={count} checked={sticks === count}
-                            onChange={() => change(selection, count)} />
-                          <span className={styles.name}>{countLabel(count)}</span>
-                        </label>
-                      ))}
+                  <div id={`build-${step.id}`} className={styles.body} hidden={!expanded}>
+                    <fieldset>
+                      <legend className={styles.srOnly}>{step.label}</legend>
+                      {step.parts.map((option) => {
+                        const problem = conflict(steps, selection, step, option);
+                        return (
+                          <label key={option.slug} className={styles.option}>
+                            <input type="radio" name={`build-${step.id}`} value={option.slug}
+                              checked={selection[step.id] === option.slug}
+                              onChange={() => change({ ...selection, [step.id]: option.slug })} />
+                            <span className={styles.name}>{option.name}</span>
+                            <span className={styles.price}>{option.price ? `${formatPrice(option.price)}${step.id === "ram" ? " per stick" : ""}` : "No price yet"}</span>
+                            {option.specs.length > 0 && <span className={styles.specs}>{option.specs.join(", ")}</span>}
+                            {problem && <span className={styles.problem}>{problem}</span>}
+                            {!option.model && <span className={styles.specs}>No 3D model for this part</span>}
+                          </label>
+                        );
+                      })}
                     </fieldset>
-                  )}
 
-                  {step.id === "psu" && gpu?.recommendedPsuW && (
-                    <p className={styles.note}>Your {gpu.name} needs a power supply of {gpu.recommendedPsuW} W or more.</p>
-                  )}
+                    {step.id === "ram" && part && (
+                      <fieldset className={styles.count}>
+                        <legend>How many sticks?</legend>
+                        {STICKS.map((count) => (
+                          <label key={count} className={styles.option}>
+                            <input type="radio" name="build-sticks" value={count} checked={sticks === count}
+                              onChange={() => change(selection, count)} />
+                            <span className={styles.name}>{countLabel(count)}</span>
+                          </label>
+                        ))}
+                      </fieldset>
+                    )}
 
-                  {part && (
-                    <div className={styles.actions}>
-                      <button type="button" className={styles.primary} onClick={() => show(next?.id ?? null)}>
-                        {next ? `Next: ${next.label.toLowerCase()}` : "Finish the build"}
-                      </button>
-                      <Link href={`/components/${part.slug}`}>Details</Link>
-                      <button type="button" className={styles.link}
-                        onClick={() => {
-                          const rest = { ...selection };
-                          delete rest[step.id];
-                          change(rest);
-                        }}>
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                    {step.id === "psu" && gpu?.recommendedPsuW && (
+                      <p className={styles.note}>Your {gpu.name} needs a power supply of {gpu.recommendedPsuW} W or more.</p>
+                    )}
 
-        <div className={styles.summary} data-summary tabIndex={-1}>
-          <p className={styles.total}>
-            <span>{complete ? "Your build is complete" : `${chosen.length} of ${steps.length} parts chosen`}</span>
-            {sums.length > 0 && <strong>{sums.map(formatPrice).join(" + ")}</strong>}
-          </p>
-          {sums.length > 0 && unpriced > 0 && (
-            <p className={styles.note}>
-              {unpriced === 1 ? "1 part has no price yet and is" : `${unpriced} parts have no price yet and are`} not in this total.
+                    {part && (
+                      <div className={styles.actions}>
+                        <button type="button" className={styles.primary} onClick={() => show(next?.id ?? null)}>
+                          {next ? `Next: ${next.label.toLowerCase()}` : "Finish the build"}
+                        </button>
+                        <Link href={`/components/${part.slug}`}>Details</Link>
+                        <button type="button" className={styles.link}
+                          onClick={() => {
+                            const rest = { ...selection };
+                            delete rest[step.id];
+                            change(rest);
+                          }}>
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className={styles.summary} data-summary tabIndex={-1}>
+            <p className={styles.total}>
+              <span>{complete ? "Your build is complete" : `${chosen.length} of ${steps.length} parts chosen`}</span>
+              {sums.length > 0 && <strong>{sums.map(formatPrice).join(" + ")}</strong>}
             </p>
-          )}
-          {chosen.length > 0 && (
-            <div className={styles.actions}>
-              <button type="button" className={complete && !open ? styles.primary : styles.link} onClick={copyLink}>
-                {copied ? "Link copied" : "Copy link to this build"}
-              </button>
-              <button type="button" className={styles.link} onClick={() => { change({}, 2); show(steps[0].id); }}>Start over</button>
-            </div>
-          )}
+            {sums.length > 0 && unpriced > 0 && (
+              <p className={styles.note}>
+                {unpriced === 1 ? "1 part has no price yet and is" : `${unpriced} parts have no price yet and are`} not in this total.
+              </p>
+            )}
+            {chosen.length > 0 && (
+              <div className={styles.actions}>
+                <button type="button" className={complete && !open ? styles.primary : styles.link} onClick={copyLink}>
+                  {copied ? "Link copied" : "Copy link to this build"}
+                </button>
+                <button type="button" className={styles.link} onClick={() => { change({}, 2); show(steps[0].id); }}>Start over</button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
 
-      <BuildStage build={build} label={`3D view of your PC: ${chosen.map(({ name }) => name).join(", ") || "no parts yet"}`} />
-    </section>
+        <BuildStage build={build} label={`3D view of your PC: ${chosen.map(({ name }) => name).join(", ") || "no parts yet"}`} />
+      </section>
+      <LocalAi gpu={gpu} cpu={pick("cpu")} ram={pick("ram")} sticks={sticks} />
+    </>
   );
 }

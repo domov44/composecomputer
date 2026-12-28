@@ -109,13 +109,20 @@ export type BuildComponent = {
     currency: string[] | null;
     model3dGlb: { node: { mediaItemUrl: string } | null } | null;
   } | null;
-  componentCpu: { cpuSocket: string | null; cpuMemoryTypes: string | string[] | null; cpuTdpW: number | null } | null;
+  componentCpu: { cpuSocket: string | null; cpuMemoryTypes: string | string[] | null; cpuTdpW: number | null; cpuMemoryBandwidthGbs: number | null; cpuMemoryChannels: number | null } | null;
   componentMotherboard: {
     motherboardSocket: string | null;
     motherboardFormFactor: string | string[] | null;
     motherboardMemoryType: string | string[] | null;
   } | null;
-  componentGpu: { gpuPowerW: number | null; gpuLengthMm: number | null; recommendedPsuW: number | null } | null;
+  componentGpu: { gpuPowerW: number | null; gpuLengthMm: number | null; recommendedPsuW: number | null; vramCapacityGb: number | null; memoryBandwidthGbs: number | null } | null;
+  componentRam: {
+    ramMemoryType: string | string[] | null;
+    /** One stick, not the kit. */
+    ramModuleCapacityGb: number | null;
+    ramSpeedMts: number | null;
+    ramCasLatency: number | null;
+  } | null;
 };
 
 /** Every published component, with only the fields the configurator needs. */
@@ -142,9 +149,10 @@ export async function getBuildComponents(): Promise<BuildComponent[]> {
                 currency
                 model3dGlb { node { mediaItemUrl } }
               }
-              componentCpu { cpuSocket cpuMemoryTypes cpuTdpW }
+              componentCpu { cpuSocket cpuMemoryTypes cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
               componentMotherboard { motherboardSocket motherboardFormFactor motherboardMemoryType }
-              componentGpu { gpuPowerW gpuLengthMm recommendedPsuW }
+              componentGpu { gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs }
+              componentRam { ramMemoryType ramModuleCapacityGb ramSpeedMts ramCasLatency }
             }
           }
         }

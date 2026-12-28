@@ -10,6 +10,13 @@ export type Part = {
   socket: string | null;
   memory: string[];
   recommendedPsuW: number | null;
+  watts: number | null;
+  /** GB and GB/s. */
+  vram: { capacity: number; bandwidth: number } | null;
+  /** RAM bandwidth of a processor in GB/s, all channels in use. */
+  memoryBandwidth: { total: number; channels: number } | null;
+  /** One memory stick: size in GB, speed in MT/s. */
+  stick: { capacity: number | null; speed: number | null };
 };
 
 /** One step per WordPress category that has at least one component. `id` is the category slug. */
@@ -35,7 +42,7 @@ const STEPS: { id: string; label: string; needs?: string }[] = [
 const list = (value: string | string[] | null | undefined) => (value ? [value].flat() : []);
 
 function toPart(component: BuildComponent): Part {
-  const { componentGeneral: general, componentCpu: cpu, componentMotherboard: board, componentGpu: gpu } = component;
+  const { componentGeneral: general, componentCpu: cpu, componentMotherboard: board, componentGpu: gpu, componentRam: ram } = component;
   const amount = general?.currentPrice ?? general?.msrp;
   const currency = general?.currency?.[0];
   const socket = cpu?.cpuSocket || board?.motherboardSocket || null;
@@ -52,12 +59,24 @@ function toPart(component: BuildComponent): Part {
       ...list(board?.motherboardFormFactor),
       gpu?.gpuLengthMm && `${gpu.gpuLengthMm} mm`,
       watts && `${watts} W`,
+      ram?.ramModuleCapacityGb && `${ram.ramModuleCapacityGb} GB per stick`,
+      ...list(ram?.ramMemoryType),
+      ram?.ramSpeedMts && `${ram.ramSpeedMts} MT/s`,
+      ram?.ramCasLatency && `CL${ram.ramCasLatency}`,
     ].filter((spec): spec is string => Boolean(spec)),
     price: amount != null && currency && /^[A-Z]{3}$/.test(currency) ? { amount, currency } : null,
     model: general?.model3dGlb?.node?.mediaItemUrl ?? null,
     socket,
     memory,
     recommendedPsuW: gpu?.recommendedPsuW ?? null,
+    watts: watts ?? null,
+    vram: gpu?.vramCapacityGb && gpu.memoryBandwidthGbs
+      ? { capacity: gpu.vramCapacityGb, bandwidth: gpu.memoryBandwidthGbs }
+      : null,
+    memoryBandwidth: cpu?.cpuMemoryBandwidthGbs
+      ? { total: cpu.cpuMemoryBandwidthGbs, channels: cpu.cpuMemoryChannels || 2 }
+      : null,
+    stick: { capacity: ram?.ramModuleCapacityGb || null, speed: ram?.ramSpeedMts || null },
   };
 }
 
