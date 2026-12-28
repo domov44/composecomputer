@@ -1,6 +1,12 @@
 
 import ComponentAdapter, { type ContentBlock } from '@/components/adapter/componentAdapter';
 import { getPage } from '@/lib/requests/web_page';
+import Configurator from '@/components/configurator/Configurator';
+import { parseConfig, toSteps } from '@/lib/configurator';
+import { toModels } from '@/lib/localAi';
+import { getAiModels } from '@/lib/requests/aiModel';
+import { getBuildComponents } from '@/lib/requests/component';
+import { Fragment } from 'react';
 import type { Metadata } from 'next';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,18 +34,41 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function Page() {
-  const data = await getPage('home');
+export default async function Page({ searchParams }: PageProps<'/'>) {
+  const [data, components, aiModels, { config, sticks }] = await Promise.all([
+    getPage('home'),
+    // The page still works without the configurator.
+    getBuildComponents().catch((error) => {
+      console.error('Configurator:', error);
+      return [];
+    }),
+    getAiModels().catch((error) => {
+      console.error('AI models:', error);
+      return [];
+    }),
+    searchParams,
+  ]);
   const page = data?.page;
-  const contentPage = page?.blocks?.content || [];
+  const contentPage: ContentBlock[] = page?.blocks?.content || [];
+  const hero = contentPage.findIndex((block) => block.__typename === 'BlocksContentHeroModelLayout');
+  const steps = toSteps(components);
+  const configurator = steps.length > 0 && (
+    <Configurator
+      steps={steps}
+      models={toModels(aiModels)}
+      initial={typeof config === 'string' ? parseConfig(steps, config) : {}}
+      initialSticks={sticks === '1' ? 1 : 2}
+    />
+  );
 
   return (
     <main>
-      {contentPage.map((block: ContentBlock, index: number) => (
-        <ComponentAdapter
-          key={index}
-          data={block}
-        />
+      {hero < 0 && configurator}
+      {contentPage.map((block, index) => (
+        <Fragment key={index}>
+          <ComponentAdapter data={block} />
+          {index === hero && configurator}
+        </Fragment>
       ))}
     </main>
   );
