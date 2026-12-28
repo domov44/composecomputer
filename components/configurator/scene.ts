@@ -17,7 +17,8 @@ type Mount = {
  * Case axes: Y up, +Z front, glass panel on -X, origin at the centre of the footprint.
  * Parts are joined by empty nodes in the GLB files: the `plug` of a part goes on the slot of its category, and takes
  * its direction. A case holds slot_motherboard and slot_psu, a motherboard holds slot_cpu, slot_ram_1, slot_ram_2 and
- * slot_gpu. The positions below are only used when a model lacks these nodes. A new category needs an entry here to
+ * slot_gpu. A processor is square: plug_pin_1 and slot_cpu_pin_1 mark the triangle on its corner and on the socket, and
+ * the part turns until they meet. The positions below are only used when a model lacks these nodes. A new category needs an entry here to
  * appear in the 3D view.
  */
 const MOUNTS: Record<string, Mount> = {
@@ -158,23 +159,31 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   }
 
   /** Matrix that puts the plug of a model on a slot, in the axes of the model that holds the slot. */
-  function fit(slot: T.Object3D | undefined, model: T.Object3D | null | undefined) {
-    const plug = model?.getObjectByName("plug");
+  function fit(host: T.Object3D | null | undefined, name: string, model: T.Object3D | null | undefined) {
+    const slot = host?.getObjectByName(name), plug = model?.getObjectByName("plug");
     if (!slot || !plug) return null;
     slot.updateMatrix();
     plug.updateMatrix();
-    return slot.matrix.clone().multiply(plug.matrix.clone().invert());
+    const toPlug = plug.matrix.clone().invert(), matrix = slot.matrix.clone();
+    const mark = host?.getObjectByName(`${name}_pin_1`), pin = model?.getObjectByName("plug_pin_1");
+    if (mark && pin) {
+      const to = mark.position.clone().applyMatrix4(slot.matrix.clone().invert());
+      const from = pin.position.clone().applyMatrix4(toPlug);
+      const quarters = Math.round((Math.atan2(to.y, to.x) - Math.atan2(from.y, from.x)) / (Math.PI / 2));
+      matrix.multiply(new T.Matrix4().makeRotationZ(quarters * Math.PI / 2));
+    }
+    return matrix.multiply(toPlug);
   }
 
   function join() {
     const enclosure = placed.get("case:0")?.model;
     const motherboard = placed.get("motherboard:0")?.model;
-    fit(enclosure?.getObjectByName("slot_motherboard"), motherboard)?.decompose(board.position, board.quaternion, board.scale);
+    fit(enclosure, "slot_motherboard", motherboard)?.decompose(board.position, board.quaternion, board.scale);
     for (const { step, slot, mount, seat, model } of placed.values()) {
       if (step === "case" || step === "motherboard") continue;
       const host = mount.on === "board" ? motherboard : enclosure;
       const name = mount.at.length > 1 ? `slot_${step}_${slot + 1}` : `slot_${step}`;
-      fit(host?.getObjectByName(name), model)?.decompose(seat.position, seat.quaternion, seat.scale);
+      fit(host, name, model)?.decompose(seat.position, seat.quaternion, seat.scale);
     }
   }
 

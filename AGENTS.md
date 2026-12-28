@@ -72,8 +72,11 @@ GLB à l'échelle réelle, en mètres. Les pièces s'assemblent avec des nœuds 
 | Modèle | Nœuds |
 |---|---|
 | Boîtier | `slot_motherboard`, `slot_psu` |
-| Carte mère | `plug`, `slot_cpu`, `slot_ram_1`, `slot_ram_2`, `slot_gpu` |
-| Processeur, RAM, carte graphique, alimentation | `plug` |
+| Carte mère | `plug`, `slot_cpu`, `slot_cpu_pin_1`, `slot_ram_1`, `slot_ram_2`, `slot_gpu` |
+| Processeur | `plug`, `plug_pin_1` |
+| RAM, carte graphique, alimentation | `plug` |
+
+`plug_pin_1` et `slot_cpu_pin_1` marquent le détrompeur du processeur et du socket : le processeur tourne jusqu'à ce qu'ils soient dans le même coin.
 
 - Si une pièce est mal placée, corrige les nœuds de son GLB, pas la position dans le code. Les positions de `MOUNTS` ne servent qu'aux modèles sans nœuds.
 - Les GLB vivent dans WordPress. Ne les commite jamais.

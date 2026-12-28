@@ -1,11 +1,11 @@
 ---
 name: pc-part-anchors
-description: Style, niveau de détail et points d'ancrage (plug, slot_cpu, slot_gpu…) des modèles 3D GLB de pièces PC du configurateur. À utiliser pour créer, modifier ou exporter un boîtier, une carte mère, un processeur, une barrette de RAM, une carte graphique ou une alimentation en 3D. Pas pour les autres modèles 3D.
+description: Style, niveau de détail et points d'ancrage (plug, slot_cpu, slot_gpu, détrompeur…) des modèles 3D GLB de pièces PC du configurateur. À utiliser pour créer, modifier ou exporter un boîtier, une carte mère, un processeur, une barrette de RAM, une carte graphique ou une alimentation en 3D. Pas pour les autres modèles 3D.
 ---
 
 # Ancrages des pièces PC
 
-Le configurateur assemble les GLB avec des nœuds vides : il pose le `plug` de la pièce sur le `slot_…` du modèle qui la reçoit, position et rotation comprises. Un GLB de pièce PC est terminé quand ses ancrages passent `check` et que `join` montre la pièce au bon endroit.
+Le configurateur assemble les GLB avec des nœuds vides : il pose le `plug` de la pièce sur le `slot_…` du modèle qui la reçoit, position et rotation comprises. Un processeur est carré : un second ancrage sur le détrompeur donne son sens. Un GLB de pièce PC est terminé quand ses ancrages passent `check` et que `join` montre la pièce au bon endroit.
 
 ## Style et niveau de détail
 
@@ -59,15 +59,27 @@ Dans Blender (Z en haut), l'export glTF donne : x = X, y = Z, z = -Y.
 | `case` | `slot_psu` | centre de l'ouverture arrière de l'alimentation, face intérieure du panneau |
 | `motherboard` | `plug` | centre du PCB, face arrière. Pour une carte plus courte que l'ATX, centre d'une carte ATX alignée sur son bord haut : z = 152,5 - hauteur / 2, soit +30,5 en micro-ATX |
 | `motherboard` | `slot_cpu` | centre du socket, hauteur où repose le dessous du processeur |
+| `motherboard` | `slot_cpu_pin_1` | centre du triangle du détrompeur (broche 1) sur le socket, à la même hauteur que `slot_cpu` |
 | `motherboard` | `slot_ram_1` | 2e port RAM en partant du processeur : milieu de la longueur et de la largeur, bord supérieur du port |
 | `motherboard` | `slot_ram_2` | pareil, 4e port |
 | `motherboard` | `slot_gpu` | premier port PCIe x16 : centre du détrompeur, milieu de la largeur, bord supérieur du port |
 | `cpu` | `plug` | centre du dessous |
+| `cpu` | `plug_pin_1` | centre du triangle doré du détrompeur (broche 1), à z = 0 comme `plug` |
 | `ram` | `plug` | milieu de la longueur et de l'épaisseur, à la hauteur qui affleure le bord du port (4,8 mm sur les modèles actuels) |
 | `gpu` | `plug` | centre de l'encoche du connecteur PCIe, milieu de l'épaisseur de son PCB, haut des contacts dorés |
 | `psu` | `plug` | centre de la plaque arrière, sur sa face extérieure, sans compter la prise ni l'interrupteur qui dépassent |
 
 Mesure ces points sur la géométrie du modèle. Ne recopie pas les coordonnées d'une autre pièce.
+
+### Sens du processeur
+
+Le site tourne le processeur par quarts de tour, jusqu'à ce que `plug_pin_1` tombe dans le même coin que `slot_cpu_pin_1`. Garde le texte du capot à l'endroit dans le modèle, sans tourner la géométrie ni le `plug` : c'est le détrompeur qui donne le sens.
+
+- **Processeur** : regarde où est le triangle quand le texte se lit à l'endroit. Il est en bas à gauche en AM4 (Ryzen 5 5600X) et en haut à gauche en AM5 (Ryzen 7000 et 9000). Une fois monté, un processeur AM4 a donc son texte tourné d'un quart de tour, le haut vers la RAM : c'est normal.
+- **Carte mère** : le triangle est en haut à gauche du socket sur toutes les cartes actuelles du site. Vérifie-le sur les photos ou le manuel de chaque nouvelle carte. Modélise le triangle s'il est visible, sinon pose l'ancrage dans ce coin, à environ 18,5 mm du centre sur chaque axe.
+- **Autre socket** : relève les deux coins sur les photos officielles, ne les déduis pas de l'AM4 ou de l'AM5.
+
+Sans l'un des deux ancrages, le site pose le processeur sans le tourner.
 
 Contrôle le port PCIe d'une carte mère : les équerres du boîtier sont espacées de 20,32 mm. Par rapport au `plug`, `slot_gpu` doit donc tomber vers z = 10,9 ou 31,2 mm. Si ce n'est pas le cas, le port est mal placé sur le modèle : corrige sa géométrie, pas seulement l'ancrage. La MSI B650 du site a ce défaut (41 mm), ne la prends pas comme repère.
 
@@ -80,7 +92,8 @@ Seuls ces types et ces noms sont lus par le site. Pour une autre pièce (ventira
 ```bash
 node scripts/anchors.mjs measure modele.glb                # taille, ancrages présents, objets
 node scripts/anchors.mjs measure modele.glb "pcie|contact"  # morceaux des objets ou matériaux filtrés
-node scripts/anchors.mjs add modele.glb modele-anchors.glb motherboard plug=0,-2,0 slot_cpu=6.9,6.4,-64.6 slot_ram_1=… slot_ram_2=… slot_gpu=…
+node scripts/anchors.mjs add modele.glb modele-anchors.glb motherboard plug=0,-2,0 slot_cpu=6.9,6.4,-64.6 slot_cpu_pin_1=-13.5,6.4,-88.1 slot_ram_1=… slot_ram_2=… slot_gpu=…
+node scripts/anchors.mjs add cpu.glb cpu-anchors.glb cpu plug=0,0,0 plug_pin_1=-18.4,-18.4,0
 node scripts/anchors.mjs check modele-anchors.glb motherboard
 node scripts/anchors.mjs join carte-mere.glb carte-graphique.glb slot_gpu   # où la pièce arrive une fois branchée
 
@@ -96,6 +109,7 @@ Pour `join`, prends une pièce déjà ancrée du site : son GLB se télécharge 
 
 - carte graphique : les contacts entrent dans le port PCIe et l'équerre arrive à l'arrière du boîtier ;
 - RAM et processeur : la pièce est dans le port, ni en l'air ni à travers le PCB ;
+- processeur : la rotation affichée par `join` est la bonne, et les deux triangles sont dans le même coin sur le rendu ;
 - alimentation : la plaque arrière touche le panneau, l'ouverture est bien percée derrière et le bloc reste dans le boîtier ;
 - carte mère : elle reste dans le boîtier, ports face à l'ouverture.
 

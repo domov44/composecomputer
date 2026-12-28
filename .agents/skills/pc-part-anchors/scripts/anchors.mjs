@@ -6,8 +6,8 @@ import path from "node:path";
 const H = Math.SQRT1_2;
 const TYPES = {
   case: ["slot_motherboard", "slot_psu"],
-  motherboard: ["plug", "slot_cpu", "slot_ram_1", "slot_ram_2", "slot_gpu"],
-  cpu: ["plug"], ram: ["plug"], gpu: ["plug"], psu: ["plug"],
+  motherboard: ["plug", "slot_cpu", "slot_cpu_pin_1", "slot_ram_1", "slot_ram_2", "slot_gpu"],
+  cpu: ["plug", "plug_pin_1"], ram: ["plug"], gpu: ["plug"], psu: ["plug"],
 };
 const ROTATIONS = {
   slot_motherboard: [0.5, -0.5, 0.5, 0.5],
@@ -164,9 +164,24 @@ function check(file, type) {
     if ([0, 1, 2, 4, 5, 6, 8, 9, 10].some((i) => Math.abs(m[i] - want[i]) > 0.001)) errors.push(`${name} : rotation ou échelle différente de la convention`);
   }
   for (const { node } of found) if (!TYPES[type].includes(node.name)) errors.push(`${node.name} : en trop pour ${type}`);
+  const pin = pinOf(glb, type);
+  if (pin && Math.min(...pin.map(Math.abs)) < 10) errors.push(`détrompeur à ${show(pin)} mm du centre : il doit être dans un coin`);
   if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
   console.log(`OK : ${path.basename(file)} (${type}) a ses ancrages : ${TYPES[type].join(", ")}`);
+  if (pin) console.log(`détrompeur ${cornerOf(pin)}`);
 }
+
+const atOf = (glb, name) => anchorsOf(glb).find(({ node }) => node.name === name)?.node.translation;
+
+/** Position du détrompeur autour de son ancrage, vue de face : [vers la droite, vers le haut], en mm. */
+function pinOf(glb, type) {
+  const [center, pin] = (type === "cpu" ? ["plug", "plug_pin_1"] : ["slot_cpu", "slot_cpu_pin_1"]).map((name) => atOf(glb, name));
+  if (!center || !pin) return null;
+  const [x, y, z] = pin.map((n, i) => (n - center[i]) * 1000);
+  return type === "cpu" ? [x, y] : [x, -z];
+}
+
+const cornerOf = ([x, y]) => `${y > 0 ? "en haut" : "en bas"} à ${x > 0 ? "droite" : "gauche"}`;
 
 /** Position de la pièce une fois branchée, dans les axes du modèle qui la reçoit. */
 function join(host, part, name) {
@@ -174,7 +189,15 @@ function join(host, part, name) {
   const slot = anchorsOf(receiver).find(({ node }) => node.name === name), plug = anchorsOf(piece).find(({ node }) => node.name === "plug");
   if (!name?.startsWith("slot_") || !slot) fail(`${name} absent de ${host}`);
   if (!plug) fail(`plug absent de ${part}`);
-  const seat = multiply(local(slot.node), invert(local(plug.node)));
+  let turn = 0;
+  if (name === "slot_cpu") {
+    const to = pinOf(receiver, "motherboard"), from = pinOf(piece, "cpu");
+    if (!to || !from) fail("slot_cpu_pin_1 ou plug_pin_1 absent : le sens du processeur est inconnu");
+    turn = Math.round((Math.atan2(to[1], to[0]) - Math.atan2(from[1], from[0])) / (Math.PI / 2));
+    console.log(`détrompeur ${cornerOf(from)} sur le processeur, ${cornerOf(to)} sur le socket : tourné de ${((turn * 90 + 540) % 360) - 180}° (positif = sens antihoraire)`);
+  }
+  const spin = local({ rotation: [0, 0, Math.sin(turn * Math.PI / 4), Math.cos(turn * Math.PI / 4)] });
+  const seat = multiply(multiply(local(slot.node), spin), invert(local(plug.node)));
   const placed = box(meshes(piece).flatMap((m) => m.points.map((p) => apply(seat, p.map((n) => n / 1000)).map((n) => n * 1000))));
   const around = box(meshes(receiver).flatMap((m) => m.points));
   console.log(`pièce branchée | min ${show(placed.min)} | max ${show(placed.max)}`);
