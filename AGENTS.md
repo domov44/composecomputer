@@ -1,6 +1,6 @@
 # Compose Computer
 
-Site qui aide à composer un PC : on assemble les pièces en 3D, puis on voit ce que le PC donne en IA locale et en jeu. Next.js 16 (App Router), React 19, TypeScript, three.js. Le contenu vient de WordPress.
+Site qui aide à composer un PC : on assemble les pièces en 3D, puis on voit ce que le PC donne en IA locale. Next.js 16 (App Router), React 19, TypeScript, three.js. Le contenu vient de WordPress.
 
 ## Commandes
 
@@ -27,11 +27,11 @@ npm run build
 | `components/lighthouse/` | Scène 3D du hero |
 | `components/configurator/Configurator.tsx` | Interface du configurateur : étapes, choix, prix |
 | `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` quand on s'en approche |
-| `components/configurator/LocalAi.tsx`, `Gaming.tsx` | Résultats en IA locale et en jeu |
+| `components/configurator/LocalAi.tsx` | Résultats en IA locale |
 | `lib/requests/` | Requêtes GraphQL, une par type de contenu |
 | `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, calcule les quantités, lit et écrit la config dans l'URL |
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |
-| `lib/localAi.ts`, `lib/gaming.ts` | Estimations de tokens/s et de FPS, avec leurs sources en commentaire |
+| `lib/localAi.ts` | Estimations de tokens/s, avec leurs sources en commentaire |
 
 `wordpress/acf/blocks.json` est l'export ACF des blocs de page seulement. Les autres champs n'existent que dans WordPress.
 
@@ -71,7 +71,9 @@ Sur une carte mère à plusieurs processeurs, un socket vide désactive sa part 
 
 Si la catégorie ou le format de la pièce n'est pas encore géré par le site en ligne, laisse la fiche en brouillon jusqu'au déploiement du code : une catégorie inconnue devient une étape obligatoire.
 
-Sans prix actuel, remplis seulement le prix de lancement (`msrp`) : le site l'affiche à la place. Sans mesure de FPS, laisse le champ vide ou signale clairement l'estimation à l'utilisateur.
+Sans prix actuel, remplis seulement le prix de lancement (`msrp`) : le site l'affiche à la place.
+
+Le site n'estime que l'IA : il ne lit plus les champs de FPS (`gamingFps…`, `gamingRtFps…`, `cpuGamingFps`). Laisse-les vides.
 
 ### Créer une fiche de modèle d'IA
 
@@ -119,7 +121,7 @@ Une pièce en plus sans nœud pour elle est comptée, mais reste invisible en 3D
 
 ## Estimations
 
-Les tokens/s et les FPS sont des estimations calées sur des tests publiés. Avant de changer une constante, trouve une mesure, cite-la en commentaire et adapte les tests. Les FPS partent de moyennes mesurées, saisies dans la fiche de la carte graphique : ils ne se déduisent pas de ses caractéristiques.
+Les tokens/s sont des estimations calées sur des tests publiés. Avant de changer une constante, trouve une mesure, cite-la en commentaire et adapte les tests.
 
 Plusieurs cartes graphiques n'accélèrent un modèle que s'il tient en entier dans leur VRAM. Le gain du switch PCIe est calculé à partir de tests publiés, aucun ne le mesure directement : ne le présente pas comme une mesure.
 

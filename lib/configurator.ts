@@ -1,5 +1,4 @@
 import type { Facts } from "./compatibility";
-import type { CardFps } from "./gaming";
 import type { BuildComponent } from "./requests/component";
 
 /** Parts that can be fitted more than once. */
@@ -26,13 +25,8 @@ export type Part = {
   vram: { capacity: number; bandwidth: number } | null;
   /** RAM bandwidth of a processor in GB/s, all channels in use. */
   memoryBandwidth: { total: number; channels: number } | null;
-  /** One memory stick: size in GB, speed in MT/s, CAS latency in cycles. */
-  stick: { capacity: number | null; speed: number | null; cas: number | null };
-  fps: CardFps | null;
-  /** Most FPS a processor can follow in the same tests. */
-  fpsLimit: number | null;
-  /** L3 cache of a processor in MB. */
-  cache: number | null;
+  /** One memory stick: size in GB, speed in MT/s. */
+  stick: { capacity: number | null; speed: number | null };
 };
 
 /**
@@ -144,16 +138,7 @@ function toPart(component: BuildComponent): Part {
     memoryBandwidth: cpu?.cpuMemoryBandwidthGbs
       ? { total: cpu.cpuMemoryBandwidthGbs, channels: cpu.cpuMemoryChannels || 2 }
       : null,
-    stick: { capacity: ram?.ramModuleCapacityGb || null, speed: ram?.ramSpeedMts || null, cas: ram?.ramCasLatency || null },
-    fps: gpu
-      ? {
-          raster: { "1080p": gpu.gamingFps1080p, "1440p": gpu.gamingFps1440p, "4k": gpu.gamingFps4k },
-          rayTracing: { "1080p": gpu.gamingRtFps1080p, "1440p": gpu.gamingRtFps1440p, "4k": gpu.gamingRtFps4k },
-          source: gpu.gamingFpsSource,
-        }
-      : null,
-    fpsLimit: cpu?.cpuGamingFps || null,
-    cache: cpu?.cpuL3TotalMb || null,
+    stick: { capacity: ram?.ramModuleCapacityGb || null, speed: ram?.ramSpeedMts || null },
   };
 }
 

@@ -117,8 +117,6 @@ export type BuildComponent = {
     cpuTdpW: number | null;
     cpuMemoryBandwidthGbs: number | null;
     cpuMemoryChannels: number | null;
-    cpuGamingFps: number | null;
-    cpuL3TotalMb: number | null;
   } | null;
   componentMotherboard: {
     motherboardSocket: string[] | null;
@@ -139,13 +137,6 @@ export type BuildComponent = {
     recommendedPsuW: number | null;
     vramCapacityGb: number | null;
     memoryBandwidthGbs: number | null;
-    gamingFps1080p: number | null;
-    gamingFps1440p: number | null;
-    gamingFps4k: number | null;
-    gamingRtFps1080p: number | null;
-    gamingRtFps1440p: number | null;
-    gamingRtFps4k: number | null;
-    gamingFpsSource: string | null;
   } | null;
   componentRam: {
     ramMemoryType: string[] | null;
@@ -205,13 +196,11 @@ export async function getBuildComponents(): Promise<BuildComponent[]> {
                 currency
                 model3dGlb { node { mediaItemUrl } }
               }
-              componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels cpuGamingFps cpuL3TotalMb }
+              componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
               componentMotherboard { motherboardSocket motherboardSocketCount motherboardFormFactor motherboardMemoryType
                 motherboardDimmCount motherboardMemoryMaxGb motherboardEccUnbuffered motherboardEccRegistered motherboardPcieX16Count
               }
-              componentGpu { gpuCoolingType gpuSlotWidth gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs
-                gamingFps1080p gamingFps1440p gamingFps4k gamingRtFps1080p gamingRtFps1440p gamingRtFps4k gamingFpsSource
-              }
+              componentGpu { gpuCoolingType gpuSlotWidth gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs }
               componentRam { ramMemoryType ramFormFactor ramModuleCapacityGb ramSpeedMts ramCasLatency ramXmp ramExpo }
               componentCase { caseType caseHeightMm caseMotherboardFormFactors caseMaxGpuLengthMm caseMaxGpuSlots casePsuFormFactors casePsuCount caseMaxPsuLengthMm }
               componentPcieSwitch { pcieSwitchPcieVersion pcieSwitchGpuPorts pcieSwitchMotherboardFormFactors pcieSwitchPowerW }
