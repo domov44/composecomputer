@@ -1,6 +1,6 @@
 # Compose Computer
 
-Site qui aide à composer un PC : on assemble les pièces en 3D, puis on voit ce que le PC donne en IA locale et en jeu. Next.js 16 (App Router), React 19, TypeScript, three.js. Le contenu vient de WordPress.
+Site qui aide à composer un PC : on assemble les pièces en 3D, puis on voit ce que le PC donne en IA locale. Next.js 16 (App Router), React 19, TypeScript, three.js. Le contenu vient de WordPress.
 
 ## Commandes
 
@@ -27,11 +27,11 @@ npm run build
 | `components/lighthouse/` | Scène 3D du hero |
 | `components/configurator/Configurator.tsx` | Interface du configurateur : étapes, choix, prix |
 | `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` quand on s'en approche |
-| `components/configurator/LocalAi.tsx`, `Gaming.tsx` | Résultats en IA locale et en jeu |
+| `components/configurator/LocalAi.tsx` | Résultats en IA locale |
 | `lib/requests/` | Requêtes GraphQL, une par type de contenu |
 | `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, calcule les quantités, lit et écrit la config dans l'URL |
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |
-| `lib/localAi.ts`, `lib/gaming.ts` | Estimations de tokens/s et de FPS, avec leurs sources en commentaire |
+| `lib/localAi.ts` | Estimations de tokens/s, avec leurs sources en commentaire |
 
 `wordpress/acf/blocks.json` est l'export ACF des blocs de page seulement. Les autres champs n'existent que dans WordPress.
 
@@ -40,7 +40,7 @@ npm run build
 WordPress est la seule source des données : aucune pièce, aucun prix, aucune caractéristique ni aucun modèle d'IA en dur dans le code. Les champs sont créés avec ACF et lus avec WPGraphQL.
 
 - **Composants** (`components`) : une fiche par pièce, rangée dans une catégorie. Le slug de la catégorie (`case`, `motherboard`, `cpu`, `ram`, `pcie-switch`, `gpu`, `psu`…) est l'identifiant de l'étape. Une étape n'apparaît que si sa catégorie contient au moins une fiche. L'étape `pcie-switch` est facultative, et n'apparaît qu'avec une carte mère dont le format est coché dans la fiche d'un switch.
-- **Modèles d'IA** (`aiModels`) : taille, architecture et contexte de chaque modèle.
+- **Modèles d'IA** (`aiModels`) : taille, architecture et contexte de chaque modèle. Le site propose des contextes de 4 096 tokens jusqu'au maximum de la fiche.
 - Un champ ACF à choix renvoie toujours une liste, même avec un seul choix.
 - Une fiche décrit **une seule pièce**, capacité et prix compris : une barrette, une carte graphique, une alimentation. Le site multiplie par la quantité.
 - Un prix à 0 veut dire que la pièce est vendue avec une autre : le site affiche « Included ».
@@ -71,7 +71,22 @@ Sur une carte mère à plusieurs processeurs, un socket vide désactive sa part 
 
 Si la catégorie ou le format de la pièce n'est pas encore géré par le site en ligne, laisse la fiche en brouillon jusqu'au déploiement du code : une catégorie inconnue devient une étape obligatoire.
 
-Sans prix actuel, remplis seulement le prix de lancement (`msrp`) : le site l'affiche à la place. Sans mesure de FPS, laisse le champ vide ou signale clairement l'estimation à l'utilisateur.
+Sans prix actuel, remplis seulement le prix de lancement (`msrp`) : le site l'affiche à la place.
+
+Le site n'estime que l'IA : il ne lit plus les champs de FPS (`gamingFps…`, `gamingRtFps…`, `cpuGamingFps`). Laisse-les vides.
+
+### Créer une fiche de modèle d'IA
+
+Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille des fichiers GGUF. Mets les sources et le détail des calculs dans les notes de la fiche. Sans le nombre de paramètres, les couches ou la taille du contexte en mémoire, le site ignore le modèle.
+
+| Champ | À saisir |
+|---|---|
+| `aiModelQ4SizeGb`, `aiModelQ8SizeGb`, `aiModelFp16SizeGb` | Taille des fichiers en Go. Ne compte pas une table n-gram ou Engram, qui reste sur le SSD, mais note sa taille. Des poids officiels déjà en 4 ou 8 bits servent aussi pour les précisions au-dessus. |
+| `aiModelActiveParametersB` | Ce qu'un modèle à experts lit pour chaque token, en milliards. |
+| `aiModelLayers` | Les couches calculées pour chaque token. Une couche traversée deux fois compte double, ici et dans les paramètres actifs. |
+| `aiModelCacheBytes` | Octets gardés par token de contexte. À remplir quand certaines couches ne gardent pas tout le contexte, sinon remplis `aiModelKvHeads` et `aiModelHeadDim`. |
+| `aiModelSparseAttention` | À cocher si le modèle choisit les passages du contexte qu'il relit. |
+| `aiModelMaxContext` | Le plus grand contexte validé par l'éditeur du modèle. Note le réglage qu'il demande, comme YaRN. |
 
 ## Ajouter quelque chose
 
@@ -106,9 +121,15 @@ Une pièce en plus sans nœud pour elle est comptée, mais reste invisible en 3D
 
 ## Estimations
 
-Les tokens/s et les FPS sont des estimations calées sur des tests publiés. Avant de changer une constante, trouve une mesure, cite-la en commentaire et adapte les tests. Les FPS partent de moyennes mesurées, saisies dans la fiche de la carte graphique : ils ne se déduisent pas de ses caractéristiques.
+Les tokens/s sont des estimations calées sur des tests publiés. Avant de changer une constante, trouve une mesure, cite-la en commentaire et adapte les tests.
 
 Plusieurs cartes graphiques n'accélèrent un modèle que s'il tient en entier dans leur VRAM. Le gain du switch PCIe est calculé à partir de tests publiés, aucun ne le mesure directement : ne le présente pas comme une mesure.
+
+Un modèle à experts prend aussi 0,1 ms par couche pour choisir ses experts. C'est juste sur les cartes NVIDIA récentes, mais les anciennes et les AMD peuvent aller presque deux fois moins vite : le site le dit dans son explication.
+
+Le grand chiffre des tokens/s vaut pour un contexte vide. Le site donne aussi la vitesse une fois le contexte plein, plus basse, car le PC relit le contexte à chaque token : en entier, ou un tiers avec `aiModelSparseAttention`.
+
+Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui écrit plus vite qu'on ne lit sur ce PC (`suggest`).
 
 ## Règles de travail
 
