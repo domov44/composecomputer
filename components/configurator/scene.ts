@@ -114,9 +114,11 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
 
   const camera = new T.PerspectiveCamera(26, 1, 0.02, 12);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableZoom = false;
-  controls.enablePan = false;
   controls.enableDamping = true;
+  controls.minDistance = 0.2;
+  /* moving the camera sideways must not lose the PC */
+  controls.cursor.set(0, 0.25, 0);
+  controls.maxTargetRadius = 0.4;
   controls.minPolarAngle = 0.4;
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
   /* vertical swipes still scroll the page */
@@ -224,6 +226,7 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     const half = T.MathUtils.degToRad(camera.fov / 2);
     const free = 1 - covered / canvas.clientHeight;
     const narrow = Math.atan(Math.tan(half) * Math.min(free, camera.aspect));
+    controls.maxDistance = (1.3 * VIEWS.complete.radius) / Math.sin(narrow);
     goal.look.set(...view.look);
     goal.at.setFromVector3(new T.Vector3(...view.from)).radius = view.radius / Math.sin(narrow);
     flying = true;
@@ -326,6 +329,22 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   /* a drag takes over from the automatic camera */
   controls.addEventListener("start", () => { flying = false; wake(); });
   controls.addEventListener("change", wake);
+
+  /*
+   * The view fills the screen, so the wheel must not trap the page: a page scroll that reaches the view keeps
+   * scrolling, and a new gesture made at the end of the zoom range scrolls too.
+   */
+  let lastWheel = -Infinity, zooming = false;
+  addEventListener("wheel", (event) => {
+    if (event.timeStamp - lastWheel > 200) {
+      const distance = controls.getDistance();
+      const atEnd = event.deltaY > 0 ? distance > controls.maxDistance - 0.001 : distance < controls.minDistance + 0.001;
+      zooming = event.target === canvas && !atEnd;
+    }
+    lastWheel = event.timeStamp;
+    /* a trackpad pinch comes as ctrl + wheel, and never scrolls */
+    if (event.target === canvas && !zooming && !event.ctrlKey) event.stopPropagation();
+  }, { capture: true, passive: true, signal });
 
   function measure() {
     /* on small screens the tray comes after the view, and makes the section taller than it */
