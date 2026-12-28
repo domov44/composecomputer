@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import type { Part, Sticks } from "@/lib/configurator";
+import type { Counts, Part } from "@/lib/configurator";
 import { bodoni, sofia } from "@/lib/fonts";
 import { capacityOf, frameRate, latency, memoryFactor, RESOLUTIONS, type Memory, type Quality } from "@/lib/gaming";
 import styles from "./Gaming.module.css";
@@ -31,7 +31,7 @@ function memoryNote(memory: Memory, cache: number | null) {
     capacity && `${capacity} GB`,
     speed && `${speed} MT/s`,
     cas && (speed ? `CL${cas} (${latency(speed, cas).toFixed(1)} ns)` : `CL${cas}`),
-    sticks === 1 ? "single channel (1 stick)" : `dual channel (${sticks} sticks)`,
+    sticks === 1 ? "single channel (1 stick)" : `${sticks} sticks`,
   ].filter(Boolean).join(", ");
   const size = capacityOf(memory);
   if (size === "short") return `${facts}. Recent games need at least 16 GB: expect heavy stutter, whatever the graphics card.`;
@@ -44,18 +44,18 @@ function memoryNote(memory: Memory, cache: number | null) {
   ].filter(Boolean).join(" ");
 }
 
-export default function Gaming({ gpu, cpu, ram, sticks, night }: {
+export default function Gaming({ gpu, cpu, ram, counts, night }: {
   gpu?: Part;
   cpu?: Part;
   ram?: Part;
-  sticks: Sticks;
+  counts: Counts;
   night: boolean;
 }) {
   const [quality, setQuality] = useState<Quality>("raster");
   const card = gpu?.fps ?? null;
   const cache = cpu?.cache ?? null;
   const memory: Memory | null = ram
-    ? { ...ram.stick, capacity: ram.stick.capacity && ram.stick.capacity * sticks, sticks }
+    ? { ...ram.stick, capacity: ram.stick.capacity && ram.stick.capacity * counts.ram, sticks: counts.ram }
     : null;
   const short = memory != null && capacityOf(memory) === "short";
   const rates = RESOLUTIONS.map((resolution) => ({
@@ -67,7 +67,7 @@ export default function Gaming({ gpu, cpu, ram, sticks, night }: {
 
   let intro = "Choose a graphics card to see how many frames per second your PC reaches.";
   if (gpu) intro = known
-    ? `Average frames per second with the ${gpu.name}${cpu ? ` and the ${cpu.name}` : ""}.`
+    ? `Average frames per second with the ${gpu.name}${cpu ? ` and the ${cpu.name}` : ""}.${counts.gpu > 1 ? " Games only use one graphics card." : ""}`
     : `There is no ${quality === "rayTracing" ? "ray tracing " : ""}benchmark for the ${gpu.name} yet.`;
 
   return (

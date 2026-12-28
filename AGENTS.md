@@ -29,7 +29,7 @@ npm run build
 | `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` quand on s'en approche |
 | `components/configurator/LocalAi.tsx`, `Gaming.tsx` | Résultats en IA locale et en jeu |
 | `lib/requests/` | Requêtes GraphQL, une par type de contenu |
-| `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, lit et écrit la config dans l'URL |
+| `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, calcule les quantités, lit et écrit la config dans l'URL |
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |
 | `lib/localAi.ts`, `lib/gaming.ts` | Estimations de tokens/s et de FPS, avec leurs sources en commentaire |
 
@@ -39,13 +39,27 @@ npm run build
 
 WordPress est la seule source des données : aucune pièce, aucun prix, aucune caractéristique ni aucun modèle d'IA en dur dans le code. Les champs sont créés avec ACF et lus avec WPGraphQL.
 
-- **Composants** (`components`) : une fiche par pièce, rangée dans une catégorie. Le slug de la catégorie (`case`, `motherboard`, `cpu`, `ram`, `gpu`, `psu`…) est l'identifiant de l'étape. Une étape n'apparaît que si sa catégorie contient au moins une fiche.
+- **Composants** (`components`) : une fiche par pièce, rangée dans une catégorie. Le slug de la catégorie (`case`, `motherboard`, `cpu`, `ram`, `pcie-switch`, `gpu`, `psu`…) est l'identifiant de l'étape. Une étape n'apparaît que si sa catégorie contient au moins une fiche. L'étape `pcie-switch` est facultative, et n'apparaît qu'avec une carte mère dont le format est coché dans la fiche d'un switch.
 - **Modèles d'IA** (`aiModels`) : taille, architecture et contexte de chaque modèle.
 - Un champ ACF à choix renvoie toujours une liste, même avec un seul choix.
-- La fiche RAM décrit **une barrette** : capacité et prix. Le site multiplie par le nombre de barrettes.
+- Une fiche décrit **une seule pièce**, capacité et prix compris : une barrette, une carte graphique, une alimentation. Le site multiplie par la quantité.
+- Un prix à 0 veut dire que la pièce est vendue avec une autre : le site affiche « Included ».
 - Un champ vide reste possible partout. Le site doit marcher sans, et ne jamais inventer de valeur.
 
 Le WordPress est celui du site en ligne : toute modification d'une fiche est visible aussitôt. Ne change rien dedans sans demande de l'utilisateur, et donne la source des caractéristiques et des prix que tu saisis.
+
+### Quantités
+
+Le site laisse remplir tous les emplacements annoncés par les fiches :
+
+| Pièce | Nombre maximum | Si le champ est vide |
+|---|---|---|
+| Processeur | `motherboardSocketCount` | 1 |
+| Barrette | `motherboardDimmCount`, dans la limite de `motherboardMemoryMaxGb` | 2 |
+| Carte graphique | `pcieSwitchGpuPorts` avec un switch, sinon `motherboardPcieX16Count`, dans la limite des équerres du boîtier (`caseMaxGpuSlots`) | 1 |
+| Alimentation | `casePsuCount` | 1 |
+
+Sur une carte mère à plusieurs processeurs, un socket vide désactive sa part des emplacements RAM et PCIe, et la RAM se répartit à parts égales. L'URL garde les quantités dans `cpus`, `sticks`, `gpus` et `psus`.
 
 ### Créer une fiche composant
 
@@ -55,12 +69,14 @@ Le WordPress est celui du site en ligne : toute modification d'une fiche est vis
 4. Prends comme modèle une fiche de la même catégorie. Les prix sont en USD, car le site n'additionne pas deux devises.
 5. Relis la fiche par GraphQL. L'introspection est désactivée : les noms des champs sont dans `lib/requests/component.ts`.
 
+Si la catégorie ou le format de la pièce n'est pas encore géré par le site en ligne, laisse la fiche en brouillon jusqu'au déploiement du code : une catégorie inconnue devient une étape obligatoire.
+
 Sans prix actuel, remplis seulement le prix de lancement (`msrp`) : le site l'affiche à la place. Sans mesure de FPS, laisse le champ vide ou signale clairement l'estimation à l'utilisateur.
 
 ## Ajouter quelque chose
 
 - **Une pièce** : crée sa fiche dans WordPress (étapes ci-dessus), avec son GLB. Aucun code à écrire si sa catégorie est déjà gérée.
-- **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS` et `VIEWS` (`scene.ts`).
+- **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`).
 - **Une règle de compatibilité** : ajoute une entrée dans `RULES`, et un test. Si une donnée manque, la règle renvoie `undefined`, pas une erreur.
 - **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`.
 - **Un bloc de page** : crée le composant, ajoute son fragment GraphQL et son cas dans `componentAdapter.tsx`.
@@ -72,9 +88,13 @@ GLB à l'échelle réelle, en mètres. Les pièces s'assemblent avec des nœuds 
 | Modèle | Nœuds |
 |---|---|
 | Boîtier | `slot_motherboard`, `slot_psu` |
-| Carte mère | `plug`, `slot_cpu`, `slot_cpu_pin_1`, `slot_ram_1`, `slot_ram_2`, `slot_gpu` |
+| Boîtier rack | `slot_motherboard`, `slot_psu_1`…, `slot_pcie-switch`, et `slot_gpu_1`… si les cartes graphiques se fixent au châssis |
+| Carte mère | `plug`, `slot_cpu`, `slot_cpu_pin_1`, `slot_ram_1` à `slot_ram_4`, `slot_gpu`, `slot_gpu_2`… |
+| Carte mère à plusieurs processeurs | `slot_cpu_1`, `slot_cpu_1_pin_1`, `slot_cpu_2`…, et la RAM numérotée à tour de rôle entre les processeurs |
 | Processeur | `plug`, `plug_pin_1` |
-| RAM, carte graphique, alimentation | `plug` |
+| RAM, carte graphique, alimentation, switch PCIe | `plug` |
+
+Une pièce en plus sans nœud pour elle est comptée, mais reste invisible en 3D.
 
 `plug_pin_1` et `slot_cpu_pin_1` marquent le détrompeur du processeur et du socket : le processeur tourne jusqu'à ce qu'ils soient dans le même coin.
 
@@ -87,6 +107,8 @@ GLB à l'échelle réelle, en mètres. Les pièces s'assemblent avec des nœuds 
 ## Estimations
 
 Les tokens/s et les FPS sont des estimations calées sur des tests publiés. Avant de changer une constante, trouve une mesure, cite-la en commentaire et adapte les tests. Les FPS partent de moyennes mesurées, saisies dans la fiche de la carte graphique : ils ne se déduisent pas de ses caractéristiques.
+
+Plusieurs cartes graphiques n'accélèrent un modèle que s'il tient en entier dans leur VRAM. Le gain du switch PCIe est calculé à partir de tests publiés, aucun ne le mesure directement : ne le présente pas comme une mesure.
 
 ## Règles de travail
 

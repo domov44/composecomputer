@@ -1,6 +1,6 @@
 ---
 name: pc-part-anchors
-description: Style, niveau de détail et points d'ancrage (plug, slot_cpu, slot_gpu, détrompeur…) des modèles 3D GLB de pièces PC du configurateur. À utiliser pour créer, modifier ou exporter un boîtier, une carte mère, un processeur, une barrette de RAM, une carte graphique ou une alimentation en 3D. Pas pour les autres modèles 3D.
+description: Style, niveau de détail et points d'ancrage (plug, slot_cpu, slot_gpu, détrompeur…) des modèles 3D GLB de pièces PC du configurateur. À utiliser pour créer, modifier ou exporter un boîtier (tour ou serveur rack), une carte mère, un processeur, une barrette de RAM, une carte graphique, une alimentation ou un switch PCIe en 3D. Pas pour les autres modèles 3D.
 ---
 
 # Ancrages des pièces PC
@@ -13,12 +13,15 @@ Avant de modéliser, télécharge la référence du même type et regarde-la sou
 
 | Type | Référence | Triangles |
 |---|---|---|
-| `motherboard` | [Gigabyte B650M D3HP AX](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gigabyte-b650m-d3hp-ax-anchors-1.glb) (micro-ATX) | 14 000 |
+| `motherboard` | [Gigabyte B650M D3HP AX](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gigabyte-b650m-d3hp-ax-all-slots.glb) (micro-ATX) | 14 000 |
+| `motherboard` de serveur | [Dell C4130](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/dell-poweredge-c4130-motherboard-anchors.glb) (2 processeurs, 16 barrettes) | 25 000 |
 | `cpu` | [Ryzen 7 9800X3D](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/amd-ryzen-7-9800x3d-anchors.glb) | 12 000 |
 | `gpu` | [RTX 5090 FE](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/RTX-5090-FE-v2-anchors.glb) | 27 000 |
 | `ram` | [Trident Z5](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gskill-trident-z5-ddr5-8000-cl36-cartoon-anchors.glb), [Trident Z5 Neo](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gskill-trident-z5-neo-ddr5-6000-cl30-1x16gb-anchors.glb) | 800, plus une texture |
 | `case` | [Corsair 4000D](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/corsair-4000d-airflow-cartoon-3fans-anchors.glb) | 6 000 |
+| `case` rack | [Dell PowerEdge C4130](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/dell-poweredge-c4130-anchors.glb) (1U) | 12 000 |
 | `psu` | [Corsair RM850x](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/corsair-rm850x-cartoon-anchors.glb) | 7 000, plus des textures |
+| `pcie-switch` | [Switch du Dell C4130](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/dell-c4130-gpu-switch-board-anchors.glb) | 8 000 |
 
 Si un lien ne marche plus, prends le GLB actuel dans la fiche de la pièce.
 
@@ -33,7 +36,7 @@ La scène du site reconnaît certains noms :
 | Nom | Effet |
 |---|---|
 | nœud contenant `glass`, `mesh` ou `grille` | ne projette pas d'ombre ; sur un boîtier, `glass` marque aussi la vitre |
-| nœud commençant par `Fan` (carte graphique) | tourne quand le PC s'allume ; il tourne autour de son axe Z local, donc place son origine au centre du ventilateur |
+| nœud commençant par `Fan` (carte graphique, boîtier rack) | tourne quand le PC s'allume ; il tourne autour de son axe Z local, donc place son origine au centre du ventilateur |
 | matériau `Light` | s'allume en jaune avec le PC, quelle que soit sa couleur |
 
 ## Axes et échelle
@@ -48,6 +51,9 @@ glTF : mètres, taille réelle, Y vers le haut. Le script affiche et lit des mil
 | `ram` | longueur sur X, encoche côté +X, +Y opposé aux contacts, contacts à y = 0 |
 | `gpu` | longueur sur X, équerre et sorties vidéo en -X, contacts PCIe vers -Y, ventilateurs vers +Z |
 | `psu` | +Y haut (grille du ventilateur), plaque arrière avec la prise secteur en -Z, dessous à y = 0 |
+| `pcie-switch` | axes du boîtier rack : longueur sur X, +Y côté composants, +Z façade avant |
+
+Un boîtier rack garde les axes d'une tour, posé à plat : +Y haut, +Z façade avant, dessous à y = 0. Le site le montre vu du dessus : ne modélise pas le capot. Sa carte mère est à plat elle aussi, avec son +X vers la façade et son +Z vers le -X du boîtier.
 
 Dans Blender (Z en haut), l'export glTF donne : x = X, y = Z, z = -Y.
 
@@ -57,31 +63,49 @@ Dans Blender (Z en haut), l'export glTF donne : x = X, y = Z, z = -Y.
 |---|---|---|
 | `case` | `slot_motherboard` | centre du PCB, sur le dessus des entretoises, avec le cache des ports en face de l'ouverture arrière |
 | `case` | `slot_psu` | centre de l'ouverture arrière de l'alimentation, face intérieure du panneau |
+| `case` rack | `slot_psu_1`, `slot_psu_2`… | pareil, une baie chacun |
+| `case` rack | `slot_gpu_1`, `slot_gpu_2`… | seulement si les cartes graphiques se fixent au châssis : là où arrive le `plug` de chaque carte, avec sa rotation |
+| `case` rack | `slot_pcie-switch` | là où arrive le `plug` du switch |
 | `motherboard` | `plug` | centre du PCB, face arrière. Pour une carte plus courte que l'ATX, centre d'une carte ATX alignée sur son bord haut : z = 152,5 - hauteur / 2, soit +30,5 en micro-ATX |
 | `motherboard` | `slot_cpu` | centre du socket, hauteur où repose le dessous du processeur |
 | `motherboard` | `slot_cpu_pin_1` | centre du triangle du détrompeur (broche 1) sur le socket, à la même hauteur que `slot_cpu` |
 | `motherboard` | `slot_ram_1` | 2e port RAM en partant du processeur : milieu de la longueur et de la largeur, bord supérieur du port |
 | `motherboard` | `slot_ram_2` | pareil, 4e port |
+| `motherboard` | `slot_ram_3`, `slot_ram_4` | pareil, 1er puis 3e port, si la carte a 4 ports |
 | `motherboard` | `slot_gpu` | premier port PCIe x16 : centre du détrompeur, milieu de la largeur, bord supérieur du port |
+| `motherboard` | `slot_gpu_2`… | pareil, ports x16 suivants, si la carte en a plusieurs |
 | `cpu` | `plug` | centre du dessous |
 | `cpu` | `plug_pin_1` | centre du triangle doré du détrompeur (broche 1), à z = 0 comme `plug` |
 | `ram` | `plug` | milieu de la longueur et de l'épaisseur, à la hauteur qui affleure le bord du port (4,8 mm sur les modèles actuels) |
 | `gpu` | `plug` | centre de l'encoche du connecteur PCIe, milieu de l'épaisseur de son PCB, haut des contacts dorés |
 | `psu` | `plug` | centre de la plaque arrière, sur sa face extérieure, sans compter la prise ni l'interrupteur qui dépassent |
+| `pcie-switch` | `plug` | centre du dessous du PCB |
 
 Mesure ces points sur la géométrie du modèle. Ne recopie pas les coordonnées d'une autre pièce.
+
+### Plusieurs emplacements
+
+Le site remplit les emplacements dans l'ordre des numéros. Une barrette ou une carte en plus sans ancrage est comptée, mais reste invisible en 3D : pose autant d'ancrages que la fiche WordPress annonce de sockets, de barrettes, de ports PCIe x16 et de baies d'alimentation. `slot_cpu`, `slot_gpu` et `slot_psu` sans numéro valent le numéro 1.
+
+Sur une carte mère à plusieurs processeurs :
+
+- nomme les sockets `slot_cpu_1`, `slot_cpu_2`…, chacun avec son détrompeur (`slot_cpu_1_pin_1`…) ;
+- numérote la RAM à tour de rôle entre les processeurs, dans l'ordre de remplissage du manuel. Avec deux processeurs : 1 = A1, 2 = B1, 3 = A2, 4 = B2…
+
+Le script applique les rotations d'une tour. Sur un serveur, donne-les toi-même après `@`, en quaternion : `slot_gpu_1=107,38.7,370@0.5,0.5,-0.5,0.5`. `check` ne les contrôle pas : vérifie-les avec `join` et un rendu.
 
 ### Sens du processeur
 
 Le site tourne le processeur par quarts de tour, jusqu'à ce que `plug_pin_1` tombe dans le même coin que `slot_cpu_pin_1`. Garde le texte du capot à l'endroit dans le modèle, sans tourner la géométrie ni le `plug` : c'est le détrompeur qui donne le sens.
 
 - **Processeur** : regarde où est le triangle quand le texte se lit à l'endroit. Il est en bas à gauche en AM4 (Ryzen 5 5600X) et en haut à gauche en AM5 (Ryzen 7000 et 9000). Une fois monté, un processeur AM4 a donc son texte tourné d'un quart de tour, le haut vers la RAM : c'est normal.
-- **Carte mère** : le triangle est en haut à gauche du socket sur toutes les cartes actuelles du site. Vérifie-le sur les photos ou le manuel de chaque nouvelle carte. Modélise le triangle s'il est visible, sinon pose l'ancrage dans ce coin, à environ 18,5 mm du centre sur chaque axe.
-- **Autre socket** : relève les deux coins sur les photos officielles, ne les déduis pas de l'AM4 ou de l'AM5.
+- **Carte mère** : le triangle est en haut à gauche du socket sur toutes les cartes AM4 et AM5 du site. Vérifie-le sur les photos ou le manuel de chaque nouvelle carte. Modélise le triangle s'il est visible, sinon pose l'ancrage dans ce coin, à environ 18,5 mm du centre sur chaque axe.
+- **LGA2011-3** : le triangle est en bas à gauche du processeur (Xeon E5 v4), et en bas à droite des deux sockets du Dell C4130.
+- **Autre socket** : relève les deux coins sur les photos officielles, ne les déduis pas d'un autre socket.
 
 Sans l'un des deux ancrages, le site pose le processeur sans le tourner.
 
-Contrôle le port PCIe d'une carte mère : les équerres du boîtier sont espacées de 20,32 mm. Par rapport au `plug`, `slot_gpu` doit donc tomber vers z = 10,9 ou 31,2 mm. Si ce n'est pas le cas, le port est mal placé sur le modèle : corrige sa géométrie, pas seulement l'ancrage. La MSI B650 du site a ce défaut (41 mm), ne la prends pas comme repère.
+Contrôle le port PCIe d'une carte mère : les équerres du boîtier sont espacées de 20,32 mm. Par rapport au `plug`, `slot_gpu` doit donc tomber vers z = 10,9 ou 31,2 mm, et `slot_gpu_2` un multiple de 20,32 mm plus bas (92,2 mm sur l'ASRock B450, 112,5 mm sur l'ASUS X870E). Si ce n'est pas le cas, le port est mal placé sur le modèle : corrige sa géométrie, pas seulement l'ancrage. La MSI B650 du site a ce défaut (41 mm), ne la prends pas comme repère.
 
 Seuls ces types et ces noms sont lus par le site. Pour une autre pièce (ventirad, SSD…), dis-le à l'utilisateur au lieu d'inventer un nom.
 
@@ -99,6 +123,7 @@ node scripts/anchors.mjs join carte-mere.glb carte-graphique.glb slot_gpu   # o�
 
 node scripts/render.mjs 9801 vues.png modele.glb                            # rendu sous 6 angles
 node scripts/render.mjs 9801 pc.png hide=glass case=a.glb motherboard=b.glb cpu=c.glb ram=d.glb gpu=e.glb psu=f.glb
+node scripts/render.mjs 9801 serveur.png count=cpu:2,ram:16,gpu:4,psu:2 case=… motherboard=… pcie-switch=… …   # tous les emplacements
 ```
 
 `render.mjs` a besoin de Chrome et des dépendances du projet (`npm install`). Donne un port différent à chaque rendu lancé en parallèle. L'en-tête du script décrit les autres options.
@@ -110,6 +135,7 @@ Pour `join`, prends une pièce déjà ancrée du site : son GLB se télécharge 
 - carte graphique : les contacts entrent dans le port PCIe et l'équerre arrive à l'arrière du boîtier ;
 - RAM et processeur : la pièce est dans le port, ni en l'air ni à travers le PCB ;
 - processeur : la rotation affichée par `join` est la bonne, et les deux triangles sont dans le même coin sur le rendu ;
+- plusieurs emplacements : les pièces voisines ne se touchent pas ;
 - alimentation : la plaque arrière touche le panneau, l'ouverture est bien percée derrière et le bloc reste dans le boîtier ;
 - carte mère : elle reste dans le boîtier, ports face à l'ouverture.
 

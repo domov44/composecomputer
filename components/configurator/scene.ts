@@ -16,10 +16,8 @@ type Mount = {
 /*
  * Case axes: Y up, +Z front, glass panel on -X, origin at the centre of the footprint.
  * Parts are joined by empty nodes in the GLB files: the `plug` of a part goes on the slot of its category, and takes
- * its direction. A case holds slot_motherboard and slot_psu, a motherboard holds slot_cpu, slot_ram_1, slot_ram_2 and
- * slot_gpu. A processor is square: plug_pin_1 and slot_cpu_pin_1 mark the triangle on its corner and on the socket, and
- * the part turns until they meet. The positions below are only used when a model lacks these nodes. A new category needs an entry here to
- * appear in the 3D view.
+ * its direction. Numbered slots start at one. Rack GPUs can mount on the chassis instead of the motherboard.
+ * The positions below are fallbacks for older models without anchors.
  */
 const MOUNTS: Record<string, Mount> = {
   case: { on: "case", at: [[0, 0, 0]], from: [0, 0, 0] },
@@ -28,6 +26,7 @@ const MOUNTS: Record<string, Mount> = {
   /* the two light slots. A single stick goes in the first one, second from the processor */
   ram: { on: "board", at: [[0.0718, 0.0067, -0.0646], [0.0888, 0.0067, -0.0646]], rotate: [0, -Math.PI / 2, 0], from: [0, 0.2, 0] },
   gpu: { on: "board", at: [[0.026, 0.0815, 0.041]], from: [0, 0.35, 0] },
+  "pcie-switch": { on: "case", at: [], from: [0, 0.25, 0] },
   psu: { on: "case", at: [[0, 0.016, -0.152]], from: [0, 0, -0.35] },
 };
 const BOARD = new T.Vector3(0.0625, 0.297, -0.1);
@@ -44,6 +43,17 @@ const VIEWS: Record<string, { look: Vec; from: Vec; radius: number }> = {
   psu: { look: [0, 0.14, -0.1], from: [-1, 0.3, 0.3], radius: 0.24 },
 };
 
+const RACK_VIEWS: typeof VIEWS = {
+  overview: { look: [0, 0.02, 0], from: [-1, 1.3, 0.6], radius: 0.52 },
+  complete: { look: [0, 0.17, 0], from: [-1, 1.3, 0.6], radius: 0.59 },
+  motherboard: { look: [0, 0.02, -0.22], from: [-0.5, 1.6, 0.5], radius: 0.31 },
+  cpu: { look: [0, 0.02, -0.14], from: [-0.2, 1.6, 0.5], radius: 0.19 },
+  ram: { look: [0, 0.02, -0.14], from: [-0.5, 1.4, 0.5], radius: 0.24 },
+  "pcie-switch": { look: [0, 0.02, 0.11], from: [-0.4, 1.5, 0.6], radius: 0.24 },
+  gpu: { look: [0, 0.02, 0.29], from: [-0.5, 1.5, 0.5], radius: 0.28 },
+  psu: { look: [-0.12, 0.02, -0.34], from: [-0.6, 1.1, -1], radius: 0.18 },
+};
+
 const GLOW = 0xffdf9a;
 const GHOST = 0.16;
 
@@ -51,6 +61,7 @@ export type Build = {
   parts: { step: string; name: string; src: string; slot: number }[];
   focus: string | null;
   ghostCase: boolean;
+  rack: boolean;
   /** All the parts are in: close the glass panel and switch the PC on. */
   complete: boolean;
 };
@@ -111,6 +122,7 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   board.quaternion.setFromRotationMatrix(
     new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(-1, 0, 0), new T.Vector3(0, -1, 0)),
   );
+  const defaultBoardRotation = board.quaternion.clone();
   scene.add(board);
 
   const camera = new T.PerspectiveCamera(26, 1, 0.02, 12);
@@ -126,9 +138,28 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   canvas.style.touchAction = "pan-y";
 
   const loader = new GLTFLoader();
+  // Identical parts share geometry and textures until their last copy leaves the scene.
+  const assets = new Map<string, { model: Promise<T.Group>; users: number }>();
+  function acquire(src: string) {
+    let asset = assets.get(src);
+    if (!asset) {
+      asset = { model: loader.loadAsync(src).then(({ scene }) => scene), users: 0 };
+      assets.set(src, asset);
+    }
+    asset.users++;
+    return asset.model;
+  }
+
+  function release(src: string) {
+    const asset = assets.get(src);
+    if (!asset || --asset.users) return;
+    assets.delete(src);
+    void asset.model.then(dispose, () => {});
+  }
+
   const placed = new Map<string, Placed>();
   const leaving = new Set<Placed>();
-  let build: Build = { parts: [], focus: null, ghostCase: true, complete: false };
+  let build: Build = { parts: [], focus: null, ghostCase: true, complete: false, rack: false };
   let pending = 0;
   let glass: T.Object3D[] = [];
   let shell: T.Material[] = [];
@@ -153,7 +184,7 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     glass = []; shell = []; casters = []; lights = []; fans = [];
     for (const { step, model } of placed.values()) model?.traverse((node) => {
       if (step === "case" && /glass/i.test(node.name)) glass.push(node);
-      if (step === "gpu" && /^Fan/.test(node.name) && !/^Fan/.test(node.parent?.name ?? "")) fans.push(node);
+      if ((step === "gpu" || (step === "case" && build.rack)) && /^Fan/.test(node.name) && !/^Fan/.test(node.parent?.name ?? "")) fans.push(node);
       if (!(node instanceof T.Mesh)) return;
       if (step === "case" && !/glass|mesh|grille/i.test(node.name)) casters.push(node);
       for (const material of [node.material].flat()) {
@@ -186,12 +217,28 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   function join() {
     const enclosure = placed.get("case:0")?.model;
     const motherboard = placed.get("motherboard:0")?.model;
-    fit(enclosure, "slot_motherboard", motherboard)?.decompose(board.position, board.quaternion, board.scale);
-    for (const { step, slot, mount, seat, model } of placed.values()) {
-      if (step === "case" || step === "motherboard") continue;
-      const host = mount.on === "board" ? motherboard : enclosure;
-      const name = mount.at.length > 1 ? `slot_${step}_${slot + 1}` : `slot_${step}`;
-      fit(host, name, model)?.decompose(seat.position, seat.quaternion, seat.scale);
+    const base = fit(enclosure, "slot_motherboard", motherboard);
+    if (base) base.decompose(board.position, board.quaternion, board.scale);
+    else {
+      board.position.copy(BOARD);
+      board.quaternion.copy(defaultBoardRotation);
+    }
+    for (const { step, slot, mount, holder, seat, model } of placed.values()) {
+      if (!model || step === "case" || step === "motherboard") continue;
+      const name = `slot_${step}`;
+      const numbered = `${name}_${slot + 1}`;
+      const onCase = mount.on === "case" || !!enclosure?.getObjectByName(numbered);
+      const host = onCase ? enclosure : motherboard;
+      const parent = onCase ? scene : board;
+      if (holder.parent !== parent) parent.add(holder);
+      const pose = fit(host, numbered, model) ?? (slot === 0 ? fit(host, name, model) : null);
+      const fallback = mount.at[slot];
+      seat.visible = !!pose || (!build.rack && !!fallback);
+      if (pose) pose.decompose(seat.position, seat.quaternion, seat.scale);
+      else if (fallback) {
+        seat.position.set(...fallback);
+        seat.rotation.set(...(mount.rotate ?? [0, 0, 0]));
+      }
     }
   }
 
@@ -202,16 +249,15 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     pending++;
     onLoading(true);
     try {
-      const { scene: model } = await loader.loadAsync(src);
-      if (signal.aborted || placed.get(id) !== part) { dispose(model); return; }
+      const asset = await acquire(src);
+      if (signal.aborted || placed.get(id) !== part) { release(src); return; }
+      const model = asset.clone();
       model.traverse((node) => {
         if (!(node instanceof T.Mesh)) return;
         /* the glass must let the key light in */
         node.castShadow = !/glass|mesh|grille/i.test(node.name);
         node.receiveShadow = true;
       });
-      part.seat.position.set(...mount.at[slot]);
-      part.seat.rotation.set(...(mount.rotate ?? [0, 0, 0]));
       part.seat.add(model);
       part.holder.add(part.seat);
       part.model = model;
@@ -219,7 +265,8 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
       join();
       index();
     } catch (error) {
-      if (signal.aborted) return;
+      release(src);
+      if (signal.aborted || placed.get(id) !== part) return;
       console.error("Configurator:", error);
       if (placed.get(id) === part) placed.delete(id);
       onPartError(name);
@@ -239,11 +286,14 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   }
 
   function aim() {
-    const view = VIEWS[build.complete && tight.matches ? "complete" : build.focus ?? ""] ?? VIEWS.overview;
+    const views = build.rack ? RACK_VIEWS : VIEWS;
+    const view = views[build.complete && tight.matches ? "complete" : build.focus ?? ""] ?? views.overview;
+    controls.cursor.set(0, build.rack ? 0.02 : 0.25, 0);
+    controls.maxTargetRadius = build.rack ? 0.5 : 0.4;
     const half = T.MathUtils.degToRad(camera.fov / 2);
     const free = (canvas.clientWidth - covered) / canvas.clientHeight;
     const narrow = Math.atan(Math.tan(half) * Math.min(1, free));
-    whole = VIEWS.overview.radius / Math.sin(narrow);
+    whole = views.overview.radius / Math.sin(narrow);
     controls.maxDistance = 1.5 * whole;
     goal.look.set(...view.look);
     goal.at.setFromVector3(new T.Vector3(...view.from)).radius = view.radius / Math.sin(narrow);
@@ -251,14 +301,15 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   }
 
   function update(next: Build) {
-    const refocus = next.focus !== build.focus || next.complete !== build.complete;
+    const refocus = next.focus !== build.focus || next.complete !== build.complete || next.rack !== build.rack;
     build = next;
     const idOf = ({ step, slot }: Build["parts"][number]) => `${step}:${slot}`;
     for (const [id, part] of [...placed]) if (!next.parts.some((q) => idOf(q) === id && q.src === part.src)) remove(id);
     let order = 0;
     for (const part of next.parts) {
-      if (MOUNTS[part.step]?.at[part.slot] && !placed.has(idOf(part))) void add(idOf(part), part, order++ * 0.22);
+      if (MOUNTS[part.step] && !placed.has(idOf(part))) void add(idOf(part), part, order++ * Math.min(0.22, 1.5 / next.parts.length));
     }
+    join();
     if (refocus) { manual = false; aim(); }
     wake();
   }
@@ -300,11 +351,11 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     for (const part of placed.values()) moving = slide(part, dt) || moving;
     for (const part of leaving) {
       if (slide(part, dt)) moving = true;
-      else { part.holder.removeFromParent(); dispose(part.holder); leaving.delete(part); }
+      else { part.holder.removeFromParent(); release(part.src); leaving.delete(part); }
     }
 
     /* the case turns see-through to show the power supply behind its cover */
-    const solidGoal = build.ghostCase || build.focus === "psu" ? 0 : 1;
+    const solidGoal = build.ghostCase || (!build.rack && build.focus === "psu") ? 0 : 1;
     const settled = pending === 0 && !moving;
     const closedGoal = build.complete && (settled || closed > 0) ? 1 : 0;
     const powerGoal = build.complete && closed > 0.97 ? 1 : 0;
@@ -389,7 +440,10 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     resize.disconnect();
     visibility.disconnect();
     controls.dispose();
-    for (const part of leaving) dispose(part.holder);
+    for (const part of [...leaving, ...placed.values()]) {
+      part.holder.removeFromParent();
+      if (part.model) release(part.src);
+    }
     dispose(scene);
     key.dispose();
     environment.dispose();
