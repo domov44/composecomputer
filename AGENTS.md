@@ -88,7 +88,7 @@ Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille 
 
 ## Ajouter quelque chose
 
-- **Une pièce** : crée sa fiche dans WordPress (étapes ci-dessus), avec son GLB. Aucun code à écrire si sa catégorie est déjà gérée.
+- **Une pièce, un serveur** : suis `.agents/skills/add-pc-parts/SKILL.md`, de la recherche à la publication. Ses scripts remplissent les fiches et essaient les brouillons. Aucun code à écrire si la catégorie est déjà gérée.
 - **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`). `RACK_VIEWS` a deux séries de vues : `flat` pour un rack de moins de 2U, `tall` au-dessus. Le site choisit avec la hauteur de la fiche.
 - **Une règle de compatibilité** : ajoute une entrée dans `RULES`, et un test. Si une donnée manque, la règle renvoie `undefined`, pas une erreur.
 - **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`.
@@ -113,9 +113,10 @@ Une pièce en plus sans nœud pour elle est comptée, mais reste invisible en 3D
 
 - Si une pièce est mal placée, corrige les nœuds de son GLB, pas la position dans le code. Les positions de `MOUNTS` ne servent qu'aux modèles sans nœuds.
 - Les GLB vivent dans WordPress. Ne les commite jamais.
-- Pour créer ou modifier un modèle, lis `.agents/skills/pc-part-anchors/SKILL.md` : style attendu, modèles de référence, nœuds. Son script `scripts/anchors.mjs` pose et contrôle les nœuds, `scripts/render.mjs` fait des rendus.
+- La modélisation est confiée à un agent `gpt-6.3-astra` en effort moyen, jamais à un autre modèle. Le skill `add-pc-parts` donne ses réglages.
+- Pour créer ou modifier un modèle, cet agent lit `.agents/skills/pc-part-anchors/SKILL.md` : style attendu, modèles de référence, nœuds. Son script `scripts/anchors.mjs` pose et contrôle les nœuds, `scripts/render.mjs` fait des rendus.
 - Les modèles finis se livrent dans `model3d/`, ignoré par Git.
-- Si tu ajoutes ou renommes un nœud dans `scene.ts`, mets à jour le skill dans le même commit.
+- Si tu ajoutes ou renommes un nœud dans `scene.ts`, mets à jour ce skill dans le même commit.
 
 ## Estimations
 
