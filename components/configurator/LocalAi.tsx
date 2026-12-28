@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Part, Sticks } from "@/lib/configurator";
+import type { Counts, Part } from "@/lib/configurator";
 import { contextsOf, costPerMillion, estimate, PRECISIONS, ramBandwidth, type Mode, type Model, type Precision } from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
@@ -42,13 +42,20 @@ function Segments<V extends string>({ legend, name, options, value, onChange }: 
   );
 }
 
-export default function LocalAi({ models, gpu, cpu, ram, sticks, sky }: {
+export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits, linked, linkable, sky }: {
   /** Smallest first, at least one. */
   models: Model[];
   gpu?: Part;
   cpu?: Part;
   ram?: Part;
-  sticks: Sticks;
+  /** PCIe switch. */
+  bridge?: Part;
+  counts: Counts;
+  limits: Counts;
+  /** Graphics cards that exchange data without going from one processor to another. */
+  linked: number;
+  /** A PCIe switch is made for the motherboard, but not in the build. */
+  linkable: boolean;
   sky: HTMLElement | null;
 }) {
   const [modelId, setModelId] = useState(models[Math.floor(models.length / 2)].id);
@@ -63,12 +70,14 @@ export default function LocalAi({ models, gpu, cpu, ram, sticks, sky }: {
   const contextFor = (item: Model) => contextsOf(item).findLast((size) => size <= wantedContext) ?? contextsOf(item)[0];
   const vram = gpu?.vram ?? null;
   const stickSize = ram?.stick.capacity;
+  // Only one processor counts for the speed: llama.cpp gains little from a second one without tuning.
+  // https://github.com/ggml-org/llama.cpp/discussions/11733
   const memory = ram && stickSize && cpu?.memoryBandwidth
-    ? { capacity: stickSize * sticks, bandwidth: ramBandwidth(cpu.memoryBandwidth, sticks, ram.stick.speed) }
+    ? { capacity: stickSize * counts.ram, bandwidth: ramBandwidth(cpu.memoryBandwidth, counts.ram / counts.cpu, ram.stick.speed) }
     : null;
   const run = (item: Model) => estimate({
-    model: item, precision, context: contextFor(item), mode, share, vram, ram: memory,
-    gpuWatts: gpu?.watts ?? 0, cpuWatts: cpu?.watts ?? 0,
+    model: item, precision, context: contextFor(item), mode, share, vram, cards: counts.gpu, linked, ram: memory,
+    gpuWatts: gpu?.watts ?? 0, otherWatts: (cpu?.watts ?? 0) * counts.cpu + (bridge?.watts ?? 0),
   });
   const result = run(model);
   const summary = (item: Model) => {
@@ -89,16 +98,25 @@ export default function LocalAi({ models, gpu, cpu, ram, sticks, sky }: {
   } else if (needsRam && !memory) problem = stickSize
     ? `The memory bandwidth of ${cpu!.name} is not known yet.`
     : `The size of a ${ram!.name} stick is not known yet, so the part of the model in RAM cannot be estimated.`;
-  else if (result.missing.vram > 0) problem = `This model needs ${gb(result.missing.vram)} more VRAM. Try VRAM + RAM, a smaller model or a lower precision.`;
-  else if (result.missing.ram > 0) problem = `This model needs ${gb(result.missing.ram)} more RAM. ${sticks === 1 ? "Try a second stick, a" : "Try a"} smaller model or a lower precision.`;
+  else if (result.missing.vram > 0) problem = `This model needs ${gb(result.missing.vram)} more VRAM. ${counts.gpu < limits.gpu ? "Add graphics cards, or try" : "Try"} VRAM + RAM, a smaller model or a lower precision.`;
+  else if (result.missing.ram > 0) problem = `This model needs ${gb(result.missing.ram)} more RAM. ${counts.ram < limits.ram ? "Add memory sticks, or try a" : "Try a"} smaller model or a lower precision.`;
 
   const kwh = Number(price.replace(",", "."));
   const cost = !problem && price.trim() && kwh >= 0 ? costPerMillion(result, kwh) : null;
 
   const used = [
-    vram && `VRAM ${gb(result.inVram)} of ${vram.capacity}`,
-    memory && `RAM ${gb(result.inRam)} of ${memory.capacity}`,
+    vram && `VRAM ${gb(result.inVram)} of ${vram.capacity * counts.gpu} GB`,
+    memory && `RAM ${gb(result.inRam)} of ${memory.capacity} GB`,
   ].filter(Boolean).join(", ");
+
+  const { together } = result;
+  let teamwork = "The graphics cards take turns: they add memory, not speed.";
+  if (together > 1) {
+    teamwork = `${together < counts.gpu ? `${together} of the ${counts.gpu}` : together} graphics cards work together`
+      + (bridge ? ", linked by the PCIe switch." : together > linked ? ` across two processors.${linkable ? " A PCIe switch would link them directly." : ""}` : ".");
+  } else if (result.holding === 1) {
+    teamwork = result.share < 1 ? "Only one graphics card is used." : "One graphics card is enough: sharing this model would not make it faster.";
+  }
 
   return (
     <>
@@ -127,6 +145,7 @@ export default function LocalAi({ models, gpu, cpu, ram, sticks, sky }: {
               setShare(value >= Math.floor(result.maxShare * 100) ? null : value / 100);
             }} />
           <small>{used}</small>
+          {counts.gpu > 1 && result.share > 0 && <small>{teamwork}</small>}
         </div>
 
         <div className={styles.field}>
@@ -165,7 +184,8 @@ export default function LocalAi({ models, gpu, cpu, ram, sticks, sky }: {
             </p>
             <p>
               The graphics card sets the speed in VRAM. In RAM, it is the slower of the processor and the sticks, and one
-              stick halves the bandwidth of a dual channel processor. The motherboard does not change this speed.
+              stick halves the bandwidth of a dual channel processor.
+              {counts.gpu === 1 && " The motherboard does not change this speed."}
             </p>
             {model.active < 1 && (
               <p>
@@ -173,7 +193,19 @@ export default function LocalAi({ models, gpu, cpu, ram, sticks, sky }: {
                 token. Its real speed is lower than this figure, because choosing the experts takes time too.
               </p>
             )}
-            <p>1 GB of VRAM and 4 GB of RAM are kept for the system. Reading a long prompt takes extra time.</p>
+            {counts.gpu > 1 && (
+              <p>
+                When the whole model is in VRAM, several graphics cards each compute a part of every layer, then put their
+                results together. This takes about 0.07 ms per layer on the same processor or behind a PCIe switch, and
+                0.16 ms from one processor to another. These times come from tests
+                with <a href="https://youtu.be/qSoYqb4d2bg" target="_blank" rel="noreferrer">V100 cards</a> and
+                with <a href="https://github.com/noonghunna/club-3090/discussions/773" target="_blank" rel="noreferrer">RTX 3090 cards</a>.
+                The gain of the switch is worked out from them: it was not measured. It needs software that shares every
+                layer, such as vLLM.
+              </p>
+            )}
+            {counts.cpu > 1 && <p>A second processor adds room for memory. Its bandwidth is not counted: without tuning, it brings little speed.</p>}
+            <p>1 GB of VRAM per graphics card and 4 GB of RAM are kept for the system. Reading a long prompt takes extra time.</p>
             <button type="button" className={styles.primary} popoverTarget="ai-method" popoverTargetAction="hide">Close</button>
           </div>
         </>,

@@ -312,6 +312,15 @@
   animation: enter 0.45s var(--ease);
 }
 
+.quantity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .issues {
   display: flex;
   flex-wrap: wrap;
@@ -450,6 +459,7 @@
   background: var(--on);
 }
 
+.quantity select,
 .field :is(select, input[type="text"]) {
   width: 100%;
   min-height: 44px;
@@ -740,7 +750,6 @@
     border-top: 1px solid var(--line);
   }
 
-  .aside .segments,
   .aside .actions {
     width: 100%;
   }
