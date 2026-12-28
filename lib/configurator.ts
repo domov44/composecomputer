@@ -155,6 +155,8 @@ export function toSteps(components: BuildComponent[]): Step[] {
   }
   // The first case is the outline shown before any choice: a tower, not a server.
   steps.get("case")!.parts.sort((a, b) => Number(a.rack) - Number(b.rack));
+  // Cards without a fan overheat in a tower. In a flat server they still come first, because the others do not fit.
+  steps.get("gpu")!.parts.sort((a, b) => Number(a.facts.passive) - Number(b.facts.passive));
   const filled = [...steps.values()].filter((step) => step.parts.length > 0);
   // A step cannot wait for a category that has nothing to offer.
   return filled.map((step) => ({ ...step, needs: filled.some(({ id }) => id === step.needs) ? step.needs : null }));
