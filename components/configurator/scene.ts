@@ -43,15 +43,27 @@ const VIEWS: Record<string, { look: Vec; from: Vec; radius: number }> = {
   psu: { look: [0, 0.14, -0.1], from: [-1, 0.3, 0.3], radius: 0.24 },
 };
 
-const RACK_VIEWS: typeof VIEWS = {
-  overview: { look: [0, 0.02, 0], from: [-1, 1.3, 0.6], radius: 0.52 },
-  complete: { look: [0, 0.17, 0], from: [-1, 1.3, 0.6], radius: 0.59 },
-  motherboard: { look: [0, 0.02, -0.22], from: [-0.5, 1.6, 0.5], radius: 0.31 },
-  cpu: { look: [0, 0.02, -0.14], from: [-0.2, 1.6, 0.5], radius: 0.19 },
-  ram: { look: [0, 0.02, -0.14], from: [-0.5, 1.4, 0.5], radius: 0.24 },
-  "pcie-switch": { look: [0, 0.02, 0.11], from: [-0.4, 1.5, 0.6], radius: 0.24 },
-  gpu: { look: [0, 0.02, 0.29], from: [-0.5, 1.5, 0.5], radius: 0.28 },
-  psu: { look: [-0.12, 0.02, -0.34], from: [-0.6, 1.1, -1], radius: 0.18 },
+/* A flat rack is long, with the graphics cards at the front. A tall one is laid out like a tower on its side. */
+const RACK_VIEWS: Record<"flat" | "tall", typeof VIEWS> = {
+  flat: {
+    overview: { look: [0, 0.02, 0], from: [-1, 1.3, 0.6], radius: 0.52 },
+    complete: { look: [0, 0.17, 0], from: [-1, 1.3, 0.6], radius: 0.59 },
+    motherboard: { look: [0, 0.02, -0.22], from: [-0.5, 1.6, 0.5], radius: 0.31 },
+    cpu: { look: [0, 0.02, -0.14], from: [-0.2, 1.6, 0.5], radius: 0.19 },
+    ram: { look: [0, 0.02, -0.14], from: [-0.5, 1.4, 0.5], radius: 0.24 },
+    "pcie-switch": { look: [0, 0.02, 0.11], from: [-0.4, 1.5, 0.6], radius: 0.24 },
+    gpu: { look: [0, 0.02, 0.29], from: [-0.5, 1.5, 0.5], radius: 0.28 },
+    psu: { look: [-0.12, 0.02, -0.34], from: [-0.6, 1.1, -1], radius: 0.18 },
+  },
+  tall: {
+    overview: { look: [-0.03, 0.07, 0], from: [-0.45, 1.1, 0.95], radius: 0.42 },
+    complete: { look: [0, 0.22, 0], from: [-0.45, 1.1, 0.95], radius: 0.47 },
+    motherboard: { look: [-0.03, 0.03, -0.05], from: [-0.3, 1.6, 0.8], radius: 0.25 },
+    cpu: { look: [0.02, 0.03, -0.05], from: [-0.2, 1.6, 0.8], radius: 0.17 },
+    ram: { look: [0.02, 0.04, -0.05], from: [-0.2, 1.5, 0.9], radius: 0.19 },
+    gpu: { look: [-0.1, 0.09, -0.06], from: [-0.35, 1.3, 0.95], radius: 0.24 },
+    psu: { look: [0.15, 0.08, -0.13], from: [-0.45, 1.2, 0.8], radius: 0.18 },
+  },
 };
 
 const GLOW = 0xffdf9a;
@@ -61,7 +73,8 @@ export type Build = {
   parts: { step: string; name: string; src: string; slot: number }[];
   focus: string | null;
   ghostCase: boolean;
-  rack: boolean;
+  /** A server case, seen from above. Null for a tower. */
+  rack: "flat" | "tall" | null;
   /** All the parts are in: close the glass panel and switch the PC on. */
   complete: boolean;
 };
@@ -159,7 +172,7 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
 
   const placed = new Map<string, Placed>();
   const leaving = new Set<Placed>();
-  let build: Build = { parts: [], focus: null, ghostCase: true, complete: false, rack: false };
+  let build: Build = { parts: [], focus: null, ghostCase: true, complete: false, rack: null };
   let pending = 0;
   let glass: T.Object3D[] = [];
   let shell: T.Material[] = [];
@@ -286,9 +299,9 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   }
 
   function aim() {
-    const views = build.rack ? RACK_VIEWS : VIEWS;
+    const views = build.rack ? RACK_VIEWS[build.rack] : VIEWS;
     const view = views[build.complete && tight.matches ? "complete" : build.focus ?? ""] ?? views.overview;
-    controls.cursor.set(0, build.rack ? 0.02 : 0.25, 0);
+    controls.cursor.set(0, views.overview.look[1], 0);
     controls.maxTargetRadius = build.rack ? 0.5 : 0.4;
     const half = T.MathUtils.degToRad(camera.fov / 2);
     const free = (canvas.clientWidth - covered) / canvas.clientHeight;
