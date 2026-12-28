@@ -55,6 +55,7 @@ export default function Configurator({ steps, models, initial, initialSticks }: 
   const [copied, setCopied] = useState(false);
   const tray = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLElement>(null);
+  const cards = useRef<HTMLFieldSetElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   /* the speed is written next to the PC, but it belongs to the AI settings */
   const [sky, setSky] = useState<HTMLElement | null>(null);
@@ -62,6 +63,12 @@ export default function Configurator({ steps, models, initial, initialSticks }: 
   const done = active === DONE && ready;
   const step = steps.find(({ id }) => id === active) ?? steps[0];
   const part = partOf(step, selection);
+  const options = step.parts.map((option) => {
+    const found = findIssues(factsOf(steps, selection, step, option), step.id);
+    const checked = part === option;
+    // A part that is already in stays selectable, so it can be seen and removed.
+    return { option, found, checked, impossible: !checked && found[0]?.level === "blocking" };
+  }).sort((a, b) => Number(a.impossible) - Number(b.impossible));
   const pick = (id: string) => partOf(steps.find((item) => item.id === id), selection);
   const sums = totals(chosen.map((item) => ({ part: item, count: item.slug === selection.ram ? sticks : 1 })));
   const unpriced = chosen.filter((item) => !item.price).length;
@@ -97,6 +104,15 @@ export default function Configurator({ steps, models, initial, initialSticks }: 
     if (list && current) list.scrollTo({ left: current.parentElement!.offsetLeft - (list.clientWidth - current.offsetWidth) / 2, behavior: "smooth" });
   }, [active]);
 
+  /* the buttons that come with a choice make the list shorter: keep the chosen part in sight */
+  useEffect(() => {
+    const list = cards.current, picked = list?.querySelector("label:has(:checked)");
+    if (!list || !picked) return;
+    const view = list.getBoundingClientRect(), card = picked.getBoundingClientRect();
+    const by = Math.min(card.top - view.top - 4, Math.max(0, card.bottom - view.bottom + 16));
+    if (by) list.scrollBy({ top: by, behavior: "smooth" });
+  }, [active, selection]);
+
   /** Go to a step from a button that goes away with the current one: the focus moves to the new heading. */
   function go(id: string) {
     setActive(id);
@@ -126,9 +142,35 @@ export default function Configurator({ steps, models, initial, initialSticks }: 
       </div>
 
       <div ref={tray} className={styles.tray}>
+        <nav ref={rail} className={styles.nav} aria-label="Build steps">
+          <ol className={styles.rail}>
+            {steps.map((item, index) => {
+              const fitted = partOf(item, selection);
+              const support = steps.find(({ id }) => id === item.needs);
+              const locked = Boolean(support && !selection[support.id]);
+              return (
+                <li key={item.id} style={{ order: 2 * index }}>
+                  <button type="button" disabled={locked} data-filled={fitted ? true : undefined}
+                    aria-current={!done && item === step ? "step" : undefined} onClick={() => setActive(item.id)}>
+                    <span>{item.label}</span>
+                    <small>{fitted?.name ?? (locked ? `Needs a ${support!.label.toLowerCase()}` : "Not chosen yet")}</small>
+                  </button>
+                </li>
+              );
+            })}
+            <li style={{ order: 2 * steps.length }}>
+              <button type="button" disabled={!ready} aria-current={done ? "step" : undefined} data-filled={done || undefined} onClick={() => setActive(DONE)}>
+                <span>{lastLabel}</span>
+                <small>{complete && blocked ? "Some parts do not fit" : ready ? "Ready" : `${steps.length - chosen.length} parts to go`}</small>
+              </button>
+            </li>
+          </ol>
+        </nav>
+
         <div className={styles.bar}>
           <h3 ref={heading} tabIndex={-1}>{done ? (models.length > 0 ? "Run AI at home" : "Your build is complete") : `Pick the ${step.label.toLowerCase()}`}</h3>
           <p className={styles.total}>
+            {chosen.length === 0 && <small>No parts yet</small>}
             {sums.length > 0 && <strong>{sums.map(formatPrice).join(" + ")}</strong>}
             {sums.length > 0 && unpriced > 0 && <small>{unpriced === 1 ? "1 part has" : `${unpriced} parts have`} no price yet</small>}
           </p>
@@ -139,26 +181,22 @@ export default function Configurator({ steps, models, initial, initialSticks }: 
         </div>
 
         {!done && (
-          <div key={step.id} className={styles.content}>
-            <fieldset className={styles.cards}>
+          <div key={step.id} className={styles.content} style={{ order: 2 * steps.indexOf(step) + 1 }}>
+            <fieldset ref={cards} className={styles.cards}>
               <legend className={styles.srOnly}>{step.label}</legend>
-              {step.parts.map((option) => {
-                const found = findIssues(factsOf(steps, selection, step, option), step.id);
-                const checked = part === option;
-                // A part that is already in stays selectable, so it can be seen and removed.
-                const impossible = !checked && found[0]?.level === "blocking";
-                return (
-                  <label key={option.slug} className={styles.card}>
-                    <input type="radio" name={`build-${step.id}`} value={option.slug} checked={checked} disabled={impossible}
-                      onChange={() => change({ ...selection, [step.id]: option.slug })} />
-                    <span className={styles.name}>{option.name}</span>
-                    {option.specs.length > 0 && <small>{option.specs.join(", ")}</small>}
-                    {impossible && <Issues issues={found.filter(({ level }) => level === "blocking")} />}
-                    {!option.model && <small>No 3D model for this part</small>}
-                    <span className={styles.price}>{priceOf(step, option, sticks)}</span>
-                  </label>
-                );
-              })}
+              {options.map(({ option, found, checked, impossible }) => (
+                <label key={option.slug} className={styles.card}>
+                  <input type="radio" name={`build-${step.id}`} value={option.slug} checked={checked} disabled={impossible}
+                    onChange={() => change({ ...selection, [step.id]: option.slug })} />
+                  <span className={styles.name}>{option.name}</span>
+                  {option.specs.length > 0 && <small>{option.specs.join(", ")}</small>}
+                  {impossible && <Issues issues={found.filter(({ level }) => level === "blocking")} />}
+                  {/* only shown in the column. On small screens the same notes are under the cards */}
+                  {checked && found.length > 0 && <span className={styles.notes}><Issues issues={found} /></span>}
+                  {!option.model && <small>No 3D model for this part</small>}
+                  <span className={styles.price}>{priceOf(step, option, sticks)}</span>
+                </label>
+              ))}
             </fieldset>
 
             {part && (
@@ -197,35 +235,10 @@ export default function Configurator({ steps, models, initial, initialSticks }: 
         )}
 
         {models.length > 0 && (
-          <div className={styles.content} hidden={!done}>
+          <div className={styles.content} style={{ order: 2 * steps.length + 1 }} hidden={!done}>
             <LocalAi models={models} gpu={pick("gpu")} cpu={pick("cpu")} ram={pick("ram")} sticks={sticks} sky={sky} />
           </div>
         )}
-
-        <nav ref={rail} className={styles.nav} aria-label="Build steps">
-          <ol className={styles.rail}>
-            {steps.map((item) => {
-              const fitted = partOf(item, selection);
-              const support = steps.find(({ id }) => id === item.needs);
-              const locked = Boolean(support && !selection[support.id]);
-              return (
-                <li key={item.id}>
-                  <button type="button" disabled={locked} data-filled={fitted ? true : undefined}
-                    aria-current={!done && item === step ? "step" : undefined} onClick={() => setActive(item.id)}>
-                    <span>{item.label}</span>
-                    <small>{fitted?.name ?? (locked ? `Needs a ${support!.label.toLowerCase()}` : "Not chosen yet")}</small>
-                  </button>
-                </li>
-              );
-            })}
-            <li>
-              <button type="button" disabled={!ready} aria-current={done ? "step" : undefined} data-filled={done || undefined} onClick={() => setActive(DONE)}>
-                <span>{lastLabel}</span>
-                <small>{complete && blocked ? "Some parts do not fit" : ready ? "Ready" : `${steps.length - chosen.length} parts to go`}</small>
-              </button>
-            </li>
-          </ol>
-        </nav>
       </div>
     </section>
     <Gaming gpu={pick("gpu")} cpu={pick("cpu")} ram={pick("ram")} sticks={sticks} night={done} />

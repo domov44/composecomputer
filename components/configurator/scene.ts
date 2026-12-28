@@ -17,7 +17,8 @@ type Mount = {
  * Case axes: Y up, +Z front, glass panel on -X, origin at the centre of the footprint.
  * Parts are joined by empty nodes in the GLB files: the `plug` of a part goes on the slot of its category, and takes
  * its direction. A case holds slot_motherboard and slot_psu, a motherboard holds slot_cpu, slot_ram_1, slot_ram_2 and
- * slot_gpu. The positions below are only used when a model lacks these nodes. A new category needs an entry here to
+ * slot_gpu. A processor is square: plug_pin_1 and slot_cpu_pin_1 mark the triangle on its corner and on the socket, and
+ * the part turns until they meet. The positions below are only used when a model lacks these nodes. A new category needs an entry here to
  * appear in the 3D view.
  */
 const MOUNTS: Record<string, Mount> = {
@@ -34,7 +35,7 @@ const BOARD = new T.Vector3(0.0625, 0.297, -0.1);
 /* Camera per step. look: point to frame (case axes), from: direction of the camera, radius: what must fit around it */
 const VIEWS: Record<string, { look: Vec; from: Vec; radius: number }> = {
   overview: { look: [0, 0.25, 0], from: [-0.85, 0.32, 0.62], radius: 0.36 },
-  /* small screens: lower in the frame, because the speed is written above the PC */
+  /* narrow screens: lower in the frame, because the speed is written above the PC */
   complete: { look: [0, 0.35, 0], from: [-0.85, 0.24, 0.62], radius: 0.43 },
   motherboard: { look: [0.02, 0.28, -0.03], from: [-1, 0.2, 0.42], radius: 0.33 },
   cpu: { look: [0.05, 0.35, -0.08], from: [-1, 0.32, 0.5], radius: 0.12 },
@@ -71,7 +72,7 @@ function dispose(root: T.Object3D) {
 
 export function createBuildScene({ canvas, tray, signal, onLoading, onPartError }: {
   canvas: HTMLCanvasElement;
-  /** Covers the bottom of the canvas on wide screens: the model is framed in the space left. */
+  /** Covers the left of the canvas on wide screens: the model is framed in the space left. */
   tray: HTMLElement;
   signal: AbortSignal;
   onLoading: (loading: boolean) => void;
@@ -114,9 +115,11 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
 
   const camera = new T.PerspectiveCamera(26, 1, 0.02, 12);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableZoom = false;
-  controls.enablePan = false;
   controls.enableDamping = true;
+  controls.minDistance = 0.2;
+  /* moving the camera sideways must not lose the PC */
+  controls.cursor.set(0, 0.25, 0);
+  controls.maxTargetRadius = 0.4;
   controls.minPolarAngle = 0.4;
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
   /* vertical swipes still scroll the page */
@@ -134,8 +137,16 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   let fans: T.Object3D[] = [];
   let solid = 0, closed = 0, power = 0;
   let flying = true, placedCamera = false;
-  /* height hidden by the tray, in pixels: measured, and animated */
+  /* the visitor moved the camera: it stays there until the next step */
+  let manual = false;
+  /* width hidden by the tray, in pixels: measured, and animated */
   let covered = 0, shift = 0;
+  /* distance that frames the whole PC */
+  let whole = 0;
+  /* same width as in the CSS: the tray goes under the view instead of over it */
+  const small = matchMedia("(max-width: 940px)");
+  /* same width as in the CSS: the speed is written above the PC instead of beside it */
+  const tight = matchMedia("(max-width: 1360px)");
   const goal = { look: new T.Vector3(), at: new T.Spherical() };
 
   function index() {
@@ -156,23 +167,31 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   }
 
   /** Matrix that puts the plug of a model on a slot, in the axes of the model that holds the slot. */
-  function fit(slot: T.Object3D | undefined, model: T.Object3D | null | undefined) {
-    const plug = model?.getObjectByName("plug");
+  function fit(host: T.Object3D | null | undefined, name: string, model: T.Object3D | null | undefined) {
+    const slot = host?.getObjectByName(name), plug = model?.getObjectByName("plug");
     if (!slot || !plug) return null;
     slot.updateMatrix();
     plug.updateMatrix();
-    return slot.matrix.clone().multiply(plug.matrix.clone().invert());
+    const toPlug = plug.matrix.clone().invert(), matrix = slot.matrix.clone();
+    const mark = host?.getObjectByName(`${name}_pin_1`), pin = model?.getObjectByName("plug_pin_1");
+    if (mark && pin) {
+      const to = mark.position.clone().applyMatrix4(slot.matrix.clone().invert());
+      const from = pin.position.clone().applyMatrix4(toPlug);
+      const quarters = Math.round((Math.atan2(to.y, to.x) - Math.atan2(from.y, from.x)) / (Math.PI / 2));
+      matrix.multiply(new T.Matrix4().makeRotationZ(quarters * Math.PI / 2));
+    }
+    return matrix.multiply(toPlug);
   }
 
   function join() {
     const enclosure = placed.get("case:0")?.model;
     const motherboard = placed.get("motherboard:0")?.model;
-    fit(enclosure?.getObjectByName("slot_motherboard"), motherboard)?.decompose(board.position, board.quaternion, board.scale);
+    fit(enclosure, "slot_motherboard", motherboard)?.decompose(board.position, board.quaternion, board.scale);
     for (const { step, slot, mount, seat, model } of placed.values()) {
       if (step === "case" || step === "motherboard") continue;
       const host = mount.on === "board" ? motherboard : enclosure;
       const name = mount.at.length > 1 ? `slot_${step}_${slot + 1}` : `slot_${step}`;
-      fit(host?.getObjectByName(name), model)?.decompose(seat.position, seat.quaternion, seat.scale);
+      fit(host, name, model)?.decompose(seat.position, seat.quaternion, seat.scale);
     }
   }
 
@@ -220,13 +239,15 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   }
 
   function aim() {
-    const view = VIEWS[build.complete && !covered ? "complete" : build.focus ?? ""] ?? VIEWS.overview;
+    const view = VIEWS[build.complete && tight.matches ? "complete" : build.focus ?? ""] ?? VIEWS.overview;
     const half = T.MathUtils.degToRad(camera.fov / 2);
-    const free = 1 - covered / canvas.clientHeight;
-    const narrow = Math.atan(Math.tan(half) * Math.min(free, camera.aspect));
+    const free = (canvas.clientWidth - covered) / canvas.clientHeight;
+    const narrow = Math.atan(Math.tan(half) * Math.min(1, free));
+    whole = VIEWS.overview.radius / Math.sin(narrow);
+    controls.maxDistance = 1.5 * whole;
     goal.look.set(...view.look);
     goal.at.setFromVector3(new T.Vector3(...view.from)).radius = view.radius / Math.sin(narrow);
-    flying = true;
+    if (!manual) flying = true;
   }
 
   function update(next: Build) {
@@ -238,7 +259,7 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     for (const part of next.parts) {
       if (MOUNTS[part.step]?.at[part.slot] && !placed.has(idOf(part))) void add(idOf(part), part, order++ * 0.22);
     }
-    if (refocus) aim();
+    if (refocus) { manual = false; aim(); }
     wake();
   }
 
@@ -314,7 +335,7 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     shift = damp(shift, covered, 4, dt);
     if (Math.abs(shift - covered) > 0.5) moving = true;
     const { clientWidth: width, clientHeight: height } = canvas;
-    camera.setViewOffset(width, height, 0, shift / 2, width, height);
+    camera.setViewOffset(width, height, -shift / 2, 0, width, height);
     if (controls.update()) moving = true;
     renderer.render(scene, camera);
     if (moving) wake();
@@ -324,13 +345,27 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   }
 
   /* a drag takes over from the automatic camera */
-  controls.addEventListener("start", () => { flying = false; wake(); });
+  controls.addEventListener("start", () => { flying = false; manual = true; wake(); });
   controls.addEventListener("change", wake);
 
+  /*
+   * The view fills the screen, so the wheel must not trap the page: a page scroll that reaches the view keeps
+   * scrolling, and so does a new gesture down once the whole PC is in sight, to reach the rest of the page.
+   */
+  let lastWheel = -Infinity, zooming = false;
+  addEventListener("wheel", (event) => {
+    if (event.timeStamp - lastWheel > 200) {
+      const distance = controls.getDistance();
+      const atEnd = event.deltaY > 0 ? distance > whole * 0.99 : distance < controls.minDistance + 0.001;
+      zooming = event.target === canvas && !atEnd;
+    }
+    lastWheel = event.timeStamp;
+    /* a trackpad pinch comes as ctrl + wheel, and never scrolls */
+    if (event.target === canvas && !zooming && !event.ctrlKey) event.stopPropagation();
+  }, { capture: true, passive: true, signal });
+
   function measure() {
-    /* on small screens the tray comes after the view, and makes the section taller than it */
-    const over = tray.parentElement!.clientHeight <= canvas.clientHeight + 1;
-    covered = over ? Math.min(tray.offsetHeight, canvas.clientHeight * 0.7) : 0;
+    covered = small.matches ? 0 : tray.offsetWidth;
   }
   const resize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = canvas;
