@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ancrages pièces PC"
+  short_description: "Style, détail et ancrages des GLB de pièces PC"
+  default_prompt: "Utilise $pc-part-anchors pour ajouter les ancrages à ce GLB."
