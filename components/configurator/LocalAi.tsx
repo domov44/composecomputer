@@ -1,79 +1,81 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Part, Sticks } from "@/lib/configurator";
-import { bodoni, sofia } from "@/lib/fonts";
 import { contextsOf, costPerMillion, estimate, PRECISIONS, ramBandwidth, type Mode, type Model, type Precision } from "@/lib/localAi";
-import styles from "./LocalAi.module.css";
+import styles from "./Configurator.module.css";
 
 const MODES: { id: Mode; name: string; hint: string }[] = [
-  { id: "vram", name: "VRAM only", hint: "Fastest, but the whole model must fit" },
-  { id: "split", name: "VRAM + RAM", hint: "Runs bigger models, more slowly" },
-  { id: "ram", name: "RAM only", hint: "Leaves the graphics card free" },
+  { id: "vram", name: "VRAM", hint: "Fastest, if it all fits" },
+  { id: "split", name: "VRAM + RAM", hint: "Runs bigger models" },
+  { id: "ram", name: "RAM", hint: "Leaves the graphics card free" },
 ];
 
 const gb = (value: number) => `${value.toFixed(value >= 0.05 && value < 10 ? 1 : 0)} GB`;
 const speed = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
 
-function Choice<V extends string | number>({ legend, name, options, value, onChange }: {
+/** What the speed feels like. People read about 5 tokens per second. */
+const feel = (value: number) =>
+  value >= 12 ? "Faster than you can read" : value >= 4 ? "About as fast as you read" : "Slower than you can read";
+
+function Segments<V extends string>({ legend, name, options, value, onChange }: {
   legend: string;
   name: string;
-  options: { value: V; label: string; hint?: string }[];
+  options: readonly { id: V; name: string; hint: string }[];
   value: V;
   onChange: (value: V) => void;
 }) {
   return (
-    <fieldset className={styles.choice}>
-      <legend>{legend}</legend>
-      <div>
+    <div className={styles.field}>
+      <fieldset className={styles.segments}>
+        <legend>{legend}</legend>
         {options.map((option) => (
-          <label key={option.value}>
-            <input type="radio" name={name} checked={option.value === value} onChange={() => onChange(option.value)} />
-            <span>{option.label}</span>
-            {option.hint && <small>{option.hint}</small>}
+          <label key={option.id}>
+            <input type="radio" name={name} checked={option.id === value} onChange={() => onChange(option.id)} />
+            <span>{option.name}</span>
           </label>
         ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function Bar({ label, used, capacity }: { label: string; used: number; capacity: number }) {
-  return (
-    <div className={styles.bar} data-over={used > capacity || undefined}>
-      <p><span>{label}</span><span>{gb(used)} of {capacity} GB</span></p>
-      <div aria-hidden><i style={{ width: `${Math.min(100, (used / capacity) * 100)}%` }} /></div>
+      </fieldset>
+      <small>{options.find(({ id }) => id === value)?.hint}</small>
     </div>
   );
 }
 
-export default function LocalAi({ models, gpu, cpu, ram, sticks }: {
+export default function LocalAi({ models, gpu, cpu, ram, sticks, sky }: {
   /** Smallest first, at least one. */
   models: Model[];
   gpu?: Part;
   cpu?: Part;
   ram?: Part;
   sticks: Sticks;
+  sky: HTMLElement | null;
 }) {
-  // Start with a mid-size model.
   const [modelId, setModelId] = useState(models[Math.floor(models.length / 2)].id);
   const [precision, setPrecision] = useState<Precision>("q4");
   const [wantedContext, setContext] = useState<number>(8192);
   const [mode, setMode] = useState<Mode>("split");
   const [share, setShare] = useState<number | null>(null);
-  const [price, setPrice] = useState("0.20");
+  const [price, setPrice] = useState("0.18");
 
   const model = models.find(({ id }) => id === modelId) ?? models[0];
   const contexts = contextsOf(model);
-  const context = contexts.findLast((size) => size <= wantedContext) ?? contexts[0];
+  const contextFor = (item: Model) => contextsOf(item).findLast((size) => size <= wantedContext) ?? contextsOf(item)[0];
   const vram = gpu?.vram ?? null;
   const stickSize = ram?.stick.capacity;
   const memory = ram && stickSize && cpu?.memoryBandwidth
     ? { capacity: stickSize * sticks, bandwidth: ramBandwidth(cpu.memoryBandwidth, sticks, ram.stick.speed) }
     : null;
-  const result = estimate({
-    model, precision, context, mode, share, vram, ram: memory, gpuWatts: gpu?.watts ?? 0, cpuWatts: cpu?.watts ?? 0,
+  const run = (item: Model) => estimate({
+    model: item, precision, context: contextFor(item), mode, share, vram, ram: memory,
+    gpuWatts: gpu?.watts ?? 0, cpuWatts: cpu?.watts ?? 0,
   });
+  const result = run(model);
+  const summary = (item: Model) => {
+    const { missing, tokensPerSecond, share: inVram } = run(item);
+    if ((inVram > 0 && !vram) || (inVram < 1 && !memory)) return undefined;
+    return missing.vram > 0 || missing.ram > 0 ? "Does not fit" : `~${speed(tokensPerSecond)} tokens/s`;
+  };
   const needsVram = mode === "vram" || (mode === "split" && !vram);
   const needsRam = result.share < 1;
 
@@ -93,90 +95,90 @@ export default function LocalAi({ models, gpu, cpu, ram, sticks }: {
   const kwh = Number(price.replace(",", "."));
   const cost = !problem && price.trim() && kwh >= 0 ? costPerMillion(result, kwh) : null;
 
+  const used = [
+    vram && `VRAM ${gb(result.inVram)} of ${vram.capacity}`,
+    memory && `RAM ${gb(result.inRam)} of ${memory.capacity}`,
+  ].filter(Boolean).join(", ");
+
   return (
-    <section id="local-ai" className={`${styles.root} ${bodoni.variable} ${sofia.variable}`} aria-labelledby="local-ai-title">
-      <div className={styles.controls}>
-        <h2 id="local-ai-title">Run AI at home</h2>
-        <p className={styles.intro}>See how fast your build writes with a local language model, and what the electricity costs.</p>
-
-        <Choice legend="Model" name="ai-model" value={model.id} onChange={setModelId}
-          options={models.map(({ id, name }) => ({ value: id, label: name }))} />
-        <Choice legend="Precision" name="ai-precision" value={precision} onChange={setPrecision}
-          options={PRECISIONS.map(({ id, name, hint }) => ({ value: id, label: name, hint }))} />
-        <Choice legend="Where the model runs" name="ai-mode" value={mode} onChange={setMode}
-          options={MODES.map(({ id, name, hint }) => ({ value: id, label: name, hint }))} />
-
-        {mode === "split" && vram && (
-          <div className={styles.slider}>
-            <label htmlFor="ai-share">Share of the model in VRAM</label>
-            <output htmlFor="ai-share">{Math.round(result.share * 100)}%</output>
-            <input id="ai-share" type="range" min={0} max={Math.floor(result.maxShare * 100)} step={1}
-              value={Math.floor(result.share * 100)}
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                // At the end of the track, keep following the most that fits.
-                setShare(value >= Math.floor(result.maxShare * 100) ? null : value / 100);
-              }} />
-            <small>
-              {result.maxShare < 1
-                ? `Your card holds ${Math.floor(result.maxShare * 100)}% of this model at most.`
-                : "The whole model fits. Lower it to keep VRAM for something else."}
-            </small>
-          </div>
-        )}
-
-        <div className={styles.fields}>
-          <label>
-            Context
-            <select value={context} onChange={(event) => setContext(Number(event.target.value))}>
-              {contexts.map((size) => <option key={size} value={size}>{size.toLocaleString("en")} tokens</option>)}
-            </select>
+    <>
+      <fieldset className={styles.cards} data-models>
+        <legend className={styles.srOnly}>Model</legend>
+        {models.map((item) => (
+          <label key={item.id} className={styles.card}>
+            <input type="radio" name="ai-model" checked={item === model} onChange={() => setModelId(item.id)} />
+            <span className={styles.name}>{item.name}</span>
+            <small>{summary(item)}</small>
           </label>
-          <label>
-            Electricity, € per kWh
-            <input type="text" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} />
-          </label>
+        ))}
+      </fieldset>
+
+      <div className={styles.settings}>
+        <Segments legend="Precision" name="ai-precision" options={PRECISIONS} value={precision} onChange={setPrecision} />
+        <Segments legend="Runs in" name="ai-mode" options={MODES} value={mode} onChange={setMode} />
+
+        <div className={styles.field}>
+          <label htmlFor="ai-share">Model in VRAM: <output>{Math.floor(result.share * 100)}%</output></label>
+          <input id="ai-share" type="range" min={0} max={mode === "split" ? Math.floor(result.maxShare * 100) : 100} step={1}
+            disabled={mode !== "split" || !vram} value={Math.floor(result.share * 100)}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              // At the end of the track, keep following the most that fits.
+              setShare(value >= Math.floor(result.maxShare * 100) ? null : value / 100);
+            }} />
+          <small>{used}</small>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor="ai-context">Context</label>
+          <select id="ai-context" value={contextFor(model)} onChange={(event) => setContext(Number(event.target.value))}>
+            {contexts.map((size) => <option key={size} value={size}>{size.toLocaleString("en")} tokens</option>)}
+          </select>
+          <small>Text it can keep in mind</small>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor="ai-price">Power, $ per kWh</label>
+          <input id="ai-price" type="text" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} />
+          <small>{cost != null && `$${cost.toFixed(2)} per million tokens`}</small>
         </div>
       </div>
 
-      <div className={styles.result}>
-        <div aria-live="polite">
-          {problem ? <p className={styles.problem}>{problem}</p> : (
-            <>
-              <p className={styles.speed}>{model.active < 1 && "Up to "}<strong>~{speed(result.tokensPerSecond)}</strong> tokens per second</p>
-              {cost != null && (
-                <p className={styles.cost}>
-                  About €{cost.toFixed(2)} of electricity per million tokens, at {Math.round(result.watts)} W
+      {sky && createPortal(
+        <>
+          <div aria-live="polite">
+            {problem ? <p className={styles.problem}>{problem}</p> : (
+              <>
+                <p className={styles.figure}>
+                  {model.active < 1 && "Up to "}<strong>~{speed(result.tokensPerSecond)}</strong> tokens per second
                 </p>
-              )}
-            </>
-          )}
-        </div>
-
-        <div className={styles.bars}>
-          {vram && <Bar label="VRAM" used={result.inVram} capacity={vram.capacity} />}
-          {memory && <Bar label={`RAM, ${sticks} × ${stickSize} GB`} used={result.inRam} capacity={memory.capacity} />}
-        </div>
-
-        <details>
-          <summary>How this is estimated</summary>
-          <p>
-            To write a token, the PC reads the whole model once. Speed is the memory bandwidth divided by the size of the
-            model, with 60% of the bandwidth reached in practice. It is an estimate for one user, not a benchmark.
-          </p>
-          <p>
-            The graphics card sets the speed in VRAM. In RAM, it is the slower of the processor and the sticks, and one stick
-            halves the bandwidth of a dual channel processor. The motherboard is not part of the calculation.
-          </p>
-          {model.active < 1 && (
+                <p>{feel(result.tokensPerSecond)}, with {model.name}</p>
+              </>
+            )}
+          </div>
+          <button type="button" className={styles.link} popoverTarget="ai-method">How is this estimated?</button>
+          <div id="ai-method" popover="auto" className={styles.method}>
+            <h4>How this is estimated</h4>
             <p>
-              This model is a mixture of experts: it only reads {Math.round(model.active * 100)}% of its weights for each
-              token. Its real speed is lower than this figure, because choosing the experts takes time too.
+              To write a token, the PC reads the whole model once. Speed is the memory bandwidth divided by the size of the
+              model, with 60% of the bandwidth reached in practice. It is an estimate for one user, not a benchmark.
             </p>
-          )}
-          <p>1 GB of VRAM and 4 GB of RAM are kept for the system. Reading a long prompt takes extra time.</p>
-        </details>
-      </div>
-    </section>
+            <p>
+              The graphics card sets the speed in VRAM. In RAM, it is the slower of the processor and the sticks, and one
+              stick halves the bandwidth of a dual channel processor. The motherboard does not change this speed.
+            </p>
+            {model.active < 1 && (
+              <p>
+                This model is a mixture of experts: it only reads {Math.round(model.active * 100)}% of its weights for each
+                token. Its real speed is lower than this figure, because choosing the experts takes time too.
+              </p>
+            )}
+            <p>1 GB of VRAM and 4 GB of RAM are kept for the system. Reading a long prompt takes extra time.</p>
+            <button type="button" className={styles.primary} popoverTarget="ai-method" popoverTargetAction="hide">Close</button>
+          </div>
+        </>,
+        sky,
+      )}
+    </>
   );
 }

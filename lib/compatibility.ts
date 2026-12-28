@@ -8,7 +8,6 @@ export type Facts = {
   socket: string | null;
   /** DDR generations: supported by a processor or a motherboard, used by a memory stick. */
   memory: string[];
-  /** Motherboard size, and sizes a case accepts. */
   boardSize: string | null;
   boardSizes: string[];
   /** Graphics card or power supply, in mm. */

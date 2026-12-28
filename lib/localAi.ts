@@ -16,9 +16,9 @@ const BASE_WATTS = 50;
 
 /** Bytes per weight, measured on GGUF files. Used when WordPress does not give the size of the file. */
 export const PRECISIONS = [
-  { id: "q4", name: "Q4", hint: "smallest", bytes: 0.605 },
-  { id: "q8", name: "Q8", hint: "more precise", bytes: 1.063 },
-  { id: "fp16", name: "FP16", hint: "original", bytes: 2 },
+  { id: "q4", name: "Q4", hint: "Small loss of quality", bytes: 0.605 },
+  { id: "q8", name: "Q8", hint: "Close to the original", bytes: 1.063 },
+  { id: "fp16", name: "FP16", hint: "Original quality", bytes: 2 },
 ] as const;
 export type Precision = (typeof PRECISIONS)[number]["id"];
 
@@ -34,7 +34,6 @@ export type Model = {
   maxContext: number | null;
 };
 
-/** WordPress entries to models, smallest first. An entry that lacks a required number is left out. */
 export function toModels(entries: AiModelEntry[]): Model[] {
   return entries
     .flatMap(({ slug, title, aiModelSpecs: specs }) => {
@@ -67,7 +66,6 @@ export function toModels(entries: AiModelEntry[]): Model[] {
 
 const CONTEXTS = [4096, 8192, 32768];
 
-/** Context sizes a model accepts. */
 export function contextsOf({ maxContext }: Model) {
   if (!maxContext) return CONTEXTS;
   const sizes = CONTEXTS.filter((size) => size <= maxContext);
@@ -92,7 +90,6 @@ export type Estimate = {
   needed: number;
   inVram: number;
   inRam: number;
-  /** Most of the model that fits in VRAM, from 0 to 1. */
   maxShare: number;
   share: number;
   /** GB missing per memory. The model cannot run when one is above 0. */

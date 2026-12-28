@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Build } from "./scene";
 import styles from "./Configurator.module.css";
 
-export default function BuildStage({ build, label }: { build: Build; label: string }) {
+export default function BuildStage({ build, label, tray }: {
+  build: Build;
+  label: string;
+  tray: RefObject<HTMLElement | null>;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(build);
   const scene = useRef<{ update: (build: Build) => void } | null>(null);
@@ -24,6 +28,7 @@ export default function BuildStage({ build, label }: { build: Build; label: stri
       if (signal.aborted) return;
       scene.current = createBuildScene({
         canvas: canvas.current!,
+        tray: tray.current!,
         signal,
         onLoading: setLoading,
         onPartError: (name) => setError(`The 3D model of ${name} could not be loaded. It is still in your build.`),
@@ -47,10 +52,10 @@ export default function BuildStage({ build, label }: { build: Build; label: stri
       controller.abort();
       scene.current = null;
     };
-  }, []);
+  }, [tray]);
 
   return (
-    <div className={styles.stage} data-complete={build.complete || undefined}>
+    <div className={styles.stage}>
       <canvas ref={canvas} className={styles.canvas} role="img" aria-label={label} />
       <p className={styles.status} role="status">{error ?? (loading ? "Loading 3D model…" : "")}</p>
     </div>

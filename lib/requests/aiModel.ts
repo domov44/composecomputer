@@ -18,7 +18,6 @@ export type AiModelEntry = {
   } | null;
 };
 
-/** Every published AI model, with only the fields the speed estimate needs. */
 export async function getAiModels(): Promise<AiModelEntry[]> {
   const models: AiModelEntry[] = [];
   let after: string | null = null;

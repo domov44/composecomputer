@@ -10,7 +10,6 @@ type Mount = {
   /** Where the model origin goes, one entry per slot. In metres, like the GLB files. */
   at: Vec[];
   rotate?: Vec;
-  /** Where the part comes from when it is added. */
   from: Vec;
 };
 
@@ -33,6 +32,8 @@ const BOARD = new T.Vector3(0.0625, 0.297, -0.1);
 /* Camera per step. look: point to frame (case axes), from: direction of the camera, radius: what must fit around it */
 const VIEWS: Record<string, { look: Vec; from: Vec; radius: number }> = {
   overview: { look: [0, 0.25, 0], from: [-0.85, 0.32, 0.62], radius: 0.36 },
+  /* small screens: lower in the frame, because the speed is written above the PC */
+  complete: { look: [0, 0.35, 0], from: [-0.85, 0.24, 0.62], radius: 0.43 },
   motherboard: { look: [0.02, 0.28, -0.03], from: [-1, 0.2, 0.42], radius: 0.33 },
   cpu: { look: [0.05, 0.35, -0.08], from: [-1, 0.32, 0.5], radius: 0.12 },
   ram: { look: [0.04, 0.35, -0.04], from: [-1, 0.3, 0.62], radius: 0.14 },
@@ -45,9 +46,7 @@ const GHOST = 0.16;
 
 export type Build = {
   parts: { step: string; name: string; src: string; slot: number }[];
-  /** Step being edited: the camera frames it. */
   focus: string | null;
-  /** Show the case as a see-through outline, before one is chosen. */
   ghostCase: boolean;
   /** All the parts are in: close the glass panel and switch the PC on. */
   complete: boolean;
@@ -68,8 +67,10 @@ function dispose(root: T.Object3D) {
   });
 }
 
-export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
+export function createBuildScene({ canvas, tray, signal, onLoading, onPartError }: {
   canvas: HTMLCanvasElement;
+  /** Covers the bottom of the canvas on wide screens: the model is framed in the space left. */
+  tray: HTMLElement;
   signal: AbortSignal;
   onLoading: (loading: boolean) => void;
   onPartError: (name: string) => void;
@@ -120,7 +121,6 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
   canvas.style.touchAction = "pan-y";
 
   const loader = new GLTFLoader();
-  /* by step and slot */
   const placed = new Map<string, Placed>();
   const leaving = new Set<Placed>();
   let build: Build = { parts: [], focus: null, ghostCase: true, complete: false };
@@ -130,12 +130,12 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
   let casters: T.Mesh[] = [];
   let lights: T.MeshStandardMaterial[] = [];
   let fans: T.Object3D[] = [];
-  /* animated values, from 0 to 1 */
   let solid = 0, closed = 0, power = 0;
   let flying = true, placedCamera = false;
+  /* height hidden by the tray, in pixels: measured, and animated */
+  let covered = 0, shift = 0;
   const goal = { look: new T.Vector3(), at: new T.Spherical() };
 
-  /** Collect what is animated in the models. Runs each time a part is added or removed. */
   function index() {
     glass = []; shell = []; casters = []; lights = []; fans = [];
     for (const { step, model } of placed.values()) model?.traverse((node) => {
@@ -197,9 +197,10 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
   }
 
   function aim() {
-    const view = VIEWS[build.focus ?? ""] ?? VIEWS.overview;
+    const view = VIEWS[build.complete && !covered ? "complete" : build.focus ?? ""] ?? VIEWS.overview;
     const half = T.MathUtils.degToRad(camera.fov / 2);
-    const narrow = Math.min(half, Math.atan(Math.tan(half) * camera.aspect));
+    const free = 1 - covered / canvas.clientHeight;
+    const narrow = Math.atan(Math.tan(half) * Math.min(free, camera.aspect));
     goal.look.set(...view.look);
     goal.at.setFromVector3(new T.Vector3(...view.from)).radius = view.radius / Math.sin(narrow);
     flying = true;
@@ -222,9 +223,9 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
   function fly(dt: number) {
     current.setFromVector3(offset.copy(camera.position).sub(controls.target));
     const { at, look } = goal;
-    /* turn the short way round */
     const turn = Math.atan2(Math.sin(at.theta - current.theta), Math.cos(at.theta - current.theta));
     const k = placedCamera ? 1 - Math.exp(-3.4 * dt) : 1;
+    if (!placedCamera) shift = covered;
     placedCamera = true;
     current.theta += turn * k;
     current.phi += (at.phi - current.phi) * k;
@@ -234,7 +235,6 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
     if (Math.abs(turn) < 0.002 && Math.abs(at.radius - current.radius) < 0.002 && controls.target.distanceTo(look) < 0.001) flying = false;
   }
 
-  /** Move one part along its path. Returns true while it is moving. */
   function slide(part: Placed, dt: number) {
     if (!part.model) return false;
     if (part.delay > 0) { part.delay -= dt; part.holder.visible = false; return true; }
@@ -242,7 +242,6 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
     const ease = 1 - (1 - part.progress) ** 3, still = part.mount.from.every((v) => v === 0);
     part.holder.visible = part.progress > 0;
     part.holder.position.set(...part.mount.from).multiplyScalar(1 - ease);
-    /* grow from nothing, except the case that fades instead */
     if (!still) part.holder.scale.setScalar(Math.max(0.001, T.MathUtils.smoothstep(part.progress, 0, 0.3)));
     return part.leaving ? part.progress > 0 : part.progress < 1;
   }
@@ -280,7 +279,6 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
       }
       material.opacity = material.userData.opacity * (opaque ? 1 : T.MathUtils.lerp(GHOST, 1, solid));
     }
-    /* an outline has no shadow */
     for (const mesh of casters) mesh.castShadow = solid > 0.5;
     for (const panel of glass) { panel.visible = closed > 0.01; panel.position.x = panel.userData.x - 0.3 * (1 - closed); }
     lamp.intensity = power * 1.7;
@@ -290,6 +288,10 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
     if (power > 0.01) for (const fan of fans) { fan.rotateZ(-power * dt * 9); moving = true; }
 
     if (flying) { fly(dt); moving = true; }
+    shift = damp(shift, covered, 4, dt);
+    if (Math.abs(shift - covered) > 0.5) moving = true;
+    const { clientWidth: width, clientHeight: height } = canvas;
+    camera.setViewOffset(width, height, 0, shift / 2, width, height);
     if (controls.update()) moving = true;
     renderer.render(scene, camera);
     if (moving) wake();
@@ -302,6 +304,11 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
   controls.addEventListener("start", () => { flying = false; wake(); });
   controls.addEventListener("change", wake);
 
+  function measure() {
+    /* on small screens the tray comes after the view, and makes the section taller than it */
+    const over = tray.parentElement!.clientHeight <= canvas.clientHeight + 1;
+    covered = over ? Math.min(tray.offsetHeight, canvas.clientHeight * 0.7) : 0;
+  }
   const resize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
@@ -309,10 +316,12 @@ export function createBuildScene({ canvas, signal, onLoading, onPartError }: {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    measure();
     aim();
     wake();
   });
   resize.observe(canvas);
+  resize.observe(tray);
   /* no rendering while the section is off screen */
   const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); });
   visibility.observe(canvas);

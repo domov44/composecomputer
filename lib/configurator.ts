@@ -1,10 +1,10 @@
 import type { Facts } from "./compatibility";
+import type { CardFps } from "./gaming";
 import type { BuildComponent } from "./requests/component";
 
 export type Part = {
   slug: string;
   name: string;
-  /** Short facts from the ACF fields, ready to display. */
   specs: string[];
   price: { amount: number; currency: string } | null;
   model: string | null;
@@ -14,14 +14,18 @@ export type Part = {
   vram: { capacity: number; bandwidth: number } | null;
   /** RAM bandwidth of a processor in GB/s, all channels in use. */
   memoryBandwidth: { total: number; channels: number } | null;
-  /** One memory stick: size in GB, speed in MT/s. */
-  stick: { capacity: number | null; speed: number | null };
+  /** One memory stick: size in GB, speed in MT/s, CAS latency in cycles. */
+  stick: { capacity: number | null; speed: number | null; cas: number | null };
+  fps: CardFps | null;
+  /** Most FPS a processor can follow in the same tests. */
+  fpsLimit: number | null;
+  /** L3 cache of a processor in MB. */
+  cache: number | null;
 };
 
 /** One step per WordPress category that has at least one component. `id` is the category slug. */
 export type Step = { id: string; label: string; needs: string | null; parts: Part[] };
 
-/** Chosen part slug by step id. */
 export type Selection = Record<string, string>;
 
 /* Assembly order. `needs` is the part it is physically mounted on. */
@@ -88,7 +92,16 @@ function toPart(component: BuildComponent): Part {
     memoryBandwidth: cpu?.cpuMemoryBandwidthGbs
       ? { total: cpu.cpuMemoryBandwidthGbs, channels: cpu.cpuMemoryChannels || 2 }
       : null,
-    stick: { capacity: ram?.ramModuleCapacityGb || null, speed: ram?.ramSpeedMts || null },
+    stick: { capacity: ram?.ramModuleCapacityGb || null, speed: ram?.ramSpeedMts || null, cas: ram?.ramCasLatency || null },
+    fps: gpu
+      ? {
+          raster: { "1080p": gpu.gamingFps1080p, "1440p": gpu.gamingFps1440p, "4k": gpu.gamingFps4k },
+          rayTracing: { "1080p": gpu.gamingRtFps1080p, "1440p": gpu.gamingRtFps1440p, "4k": gpu.gamingRtFps4k },
+          source: gpu.gamingFpsSource,
+        }
+      : null,
+    fpsLimit: cpu?.cpuGamingFps || null,
+    cache: cpu?.cpuL3TotalMb || null,
   };
 }
 
