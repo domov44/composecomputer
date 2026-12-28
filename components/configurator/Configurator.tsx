@@ -7,7 +7,6 @@ import { countOf, DEFAULT_COUNTS, factsOf, formatPrice, openSteps, partOf, quant
 import { bodoni, sofia } from "@/lib/fonts";
 import type { Model } from "@/lib/localAi";
 import BuildStage from "./BuildStage";
-import Gaming from "./Gaming";
 import LocalAi from "./LocalAi";
 import type { Build } from "./scene";
 import styles from "./Configurator.module.css";
@@ -163,7 +162,6 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   }
 
   return (
-    <>
     <section id="build" className={`${styles.root} ${bodoni.variable} ${sofia.variable}`} data-night={done || undefined} aria-labelledby="build-title">
       <BuildStage build={build} tray={tray} label={`3D view of your PC: ${chosen.map(({ part, count }) => count > 1 ? `${count} × ${part.name}` : part.name).join(", ") || "no parts yet"}`} />
 
@@ -287,7 +285,5 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
         )}
       </div>
     </section>
-    <Gaming gpu={pick("gpu")} cpu={pick("cpu")} ram={pick("ram")} counts={counts} night={done} />
-    </>
   );
 }
