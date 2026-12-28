@@ -3,7 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Counts, Part } from "@/lib/configurator";
-import { contextsOf, costPerMillion, estimate, PRECISIONS, ramBandwidth, type Mode, type Model, type Precision } from "@/lib/localAi";
+import {
+  COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, ramBandwidth, suggest, type Mode, type Model,
+} from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
 const MODES: { id: Mode; name: string; hint: string }[] = [
@@ -12,12 +14,16 @@ const MODES: { id: Mode; name: string; hint: string }[] = [
   { id: "ram", name: "RAM", hint: "Leaves the graphics card free" },
 ];
 
+/** Speed measured with llama.cpp as the context fills up. */
+const FULL_TEST = "https://github.com/ggml-org/llama.cpp/tree/master/benches";
+const SPARSE_TEST = "https://dev.to/engine7/35b-into-a-32g-card-qwen4-35b-a3b-local-deployment-on-rtx-5090-197-tokenss-3enn";
+
 const gb = (value: number) => `${value.toFixed(value >= 0.05 && value < 10 ? 1 : 0)} GB`;
 const speed = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
 
 /** What the speed feels like. People read about 5 tokens per second. */
 const feel = (value: number) =>
-  value >= 12 ? "Faster than you can read" : value >= 4 ? "About as fast as you read" : "Slower than you can read";
+  value >= COMFORTABLE ? "Faster than you can read" : value >= 4 ? "About as fast as you read" : "Slower than you can read";
 
 function Segments<V extends string>({ legend, name, options, value, onChange }: {
   legend: string;
@@ -58,16 +64,14 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   linkable: boolean;
   sky: HTMLElement | null;
 }) {
-  const [modelId, setModelId] = useState(models[Math.floor(models.length / 2)].id);
-  const [precision, setPrecision] = useState<Precision>("q4");
-  const [wantedContext, setContext] = useState<number>(8192);
-  const [mode, setMode] = useState<Mode>("split");
-  const [share, setShare] = useState<number | null>(null);
+  // No model until the visitor chooses one: the suggestion follows the build.
+  const [modelId, setModelId] = useState<string | null>(null);
+  const [precision, setPrecision] = useState(DEFAULTS.precision);
+  const [wantedContext, setContext] = useState(DEFAULTS.context);
+  const [mode, setMode] = useState(DEFAULTS.mode);
+  const [share, setShare] = useState(DEFAULTS.share);
   const [price, setPrice] = useState("0.18");
 
-  const model = models.find(({ id }) => id === modelId) ?? models[0];
-  const contexts = contextsOf(model);
-  const contextFor = (item: Model) => contextsOf(item).findLast((size) => size <= wantedContext) ?? contextsOf(item)[0];
   const vram = gpu?.vram ?? null;
   const stickSize = ram?.stick.capacity;
   // Only one processor counts for the speed: llama.cpp gains little from a second one without tuning.
@@ -75,10 +79,14 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const memory = ram && stickSize && cpu?.memoryBandwidth
     ? { capacity: stickSize * counts.ram, bandwidth: ramBandwidth(cpu.memoryBandwidth, counts.ram / counts.cpu, ram.stick.speed) }
     : null;
-  const run = (item: Model) => estimate({
-    model: item, precision, context: contextFor(item), mode, share, vram, cards: counts.gpu, linked, ram: memory,
+  const hardware = {
+    vram, cards: counts.gpu, linked, ram: memory,
     gpuWatts: gpu?.watts ?? 0, otherWatts: (cpu?.watts ?? 0) * counts.cpu + (bridge?.watts ?? 0),
-  });
+  };
+  const model = models.find(({ id }) => id === modelId) ?? suggest(models, hardware);
+  const contexts = contextsOf(model);
+  const contextFor = (item: Model) => contextsOf(item).findLast((size) => size <= wantedContext) ?? contextsOf(item)[0];
+  const run = (item: Model) => estimate({ ...hardware, model: item, precision, context: contextFor(item), mode, share });
   const result = run(model);
   const summary = (item: Model) => {
     const { missing, tokensPerSecond, share: inVram } = run(item);
@@ -98,8 +106,8 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   } else if (needsRam && !memory) problem = stickSize
     ? `The memory bandwidth of ${cpu!.name} is not known yet.`
     : `The size of a ${ram!.name} stick is not known yet, so the part of the model in RAM cannot be estimated.`;
-  else if (result.missing.vram > 0) problem = `This model needs ${gb(result.missing.vram)} more VRAM. ${counts.gpu < limits.gpu ? "Add graphics cards, or try" : "Try"} VRAM + RAM, a smaller model or a lower precision.`;
-  else if (result.missing.ram > 0) problem = `This model needs ${gb(result.missing.ram)} more RAM. ${counts.ram < limits.ram ? "Add memory sticks, or try a" : "Try a"} smaller model or a lower precision.`;
+  else if (result.missing.vram > 0) problem = `This model needs ${gb(result.missing.vram)} more VRAM. ${counts.gpu < limits.gpu ? "Add graphics cards, or try" : "Try"} VRAM + RAM, a smaller model or context, or a lower precision.`;
+  else if (result.missing.ram > 0) problem = `This model needs ${gb(result.missing.ram)} more RAM. ${counts.ram < limits.ram ? "Add memory sticks, or try a" : "Try a"} smaller model or context, or a lower precision.`;
 
   const kwh = Number(price.replace(",", "."));
   const cost = !problem && price.trim() && kwh >= 0 ? costPerMillion(result, kwh) : null;
@@ -149,11 +157,12 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
         </div>
 
         <div className={styles.field}>
-          <label htmlFor="ai-context">Context</label>
+          <label htmlFor="ai-context">Context, tokens</label>
           <select id="ai-context" value={contextFor(model)} onChange={(event) => setContext(Number(event.target.value))}>
-            {contexts.map((size) => <option key={size} value={size}>{size.toLocaleString("en")} tokens</option>)}
+            {contexts.map((size) => <option key={size} value={size}>{size.toLocaleString("en")}</option>)}
           </select>
           <small>Text it can keep in mind</small>
+          {!problem && <small>~{speed(result.tokensPerSecondWhenFull)} tokens/s once full</small>}
         </div>
 
         <div className={styles.field}>
@@ -169,7 +178,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
             {problem ? <p className={styles.problem}>{problem}</p> : (
               <>
                 <p className={styles.figure}>
-                  {model.active < 1 && "Up to "}<strong>~{speed(result.tokensPerSecond)}</strong> tokens per second
+                  <strong>~{speed(result.tokensPerSecond)}</strong> tokens per second
                 </p>
                 <p>{feel(result.tokensPerSecond)}, with {model.name}</p>
               </>
@@ -187,10 +196,19 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
               stick halves the bandwidth of a dual channel processor.
               {counts.gpu === 1 && " The motherboard does not change this speed."}
             </p>
+            <p>
+              This is the speed of a short conversation. For each token, the PC also reads {model.reread < 1
+                ? "about a third of the text it keeps in mind, as this model picks the passages it needs"
+                : "all the text it keeps in mind"}. So it slows down as the context fills up.
+              In <a href={model.reread < 1 ? SPARSE_TEST : FULL_TEST} target="_blank" rel="noreferrer">llama.cpp tests</a>, the
+              drop is close to this estimate. Some models only reach their longest context with a setting such as YaRN.
+            </p>
             {model.active < 1 && (
               <p>
                 This model is a mixture of experts: it only reads {Math.round(model.active * 100)}% of its weights for each
-                token. Its real speed is lower than this figure, because choosing the experts takes time too.
+                token, and takes about 0.1 ms per layer to choose its experts. In <a href="https://github.com/lifeidle/qwen4-35b-a3b-benchmarks" target="_blank" rel="noreferrer">published
+                tests</a>, recent NVIDIA cards are close to this estimate, but older cards and AMD cards can be about half
+                as fast.
               </p>
             )}
             {counts.gpu > 1 && (

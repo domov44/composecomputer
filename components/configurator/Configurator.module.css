@@ -561,6 +561,7 @@
 
 .method {
   max-width: min(36em, calc(100vw - 40px));
+  max-height: calc(100dvh - 40px);
   margin: auto;
   padding: 28px 32px;
   border: 0;
@@ -580,6 +581,11 @@
 
 .sky .method p {
   margin: 12px 0;
+}
+
+.method a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .srOnly {

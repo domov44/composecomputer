@@ -15,6 +15,9 @@ export type AiModelEntry = {
     aiModelLayers: number | null;
     aiModelKvHeads: number | null;
     aiModelHeadDim: number | null;
+    /** Bytes kept per token of context, for models that do not keep it in every layer. */
+    aiModelCacheBytes: number | null;
+    aiModelSparseAttention: boolean | null;
   } | null;
 };
 
@@ -43,6 +46,8 @@ export async function getAiModels(): Promise<AiModelEntry[]> {
                 aiModelLayers
                 aiModelKvHeads
                 aiModelHeadDim
+                aiModelCacheBytes
+                aiModelSparseAttention
               }
             }
           }
