@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import type { Part, Sticks } from "@/lib/configurator";
 import { bodoni, sofia } from "@/lib/fonts";
-import { CONTEXTS, costPerMillion, estimate, MODELS, PRECISIONS, ramBandwidth, type Mode } from "@/lib/localAi";
+import { contextsOf, costPerMillion, estimate, PRECISIONS, ramBandwidth, type Mode, type Model, type Precision } from "@/lib/localAi";
 import styles from "./LocalAi.module.css";
 
 const MODES: { id: Mode; name: string; hint: string }[] = [
@@ -47,16 +47,25 @@ function Bar({ label, used, capacity }: { label: string; used: number; capacity:
   );
 }
 
-export default function LocalAi({ gpu, cpu, ram, sticks }: { gpu?: Part; cpu?: Part; ram?: Part; sticks: Sticks }) {
-  const [modelId, setModelId] = useState<string>("qwen3-32b");
-  const [precisionId, setPrecisionId] = useState<string>("q4");
-  const [context, setContext] = useState<number>(8192);
+export default function LocalAi({ models, gpu, cpu, ram, sticks }: {
+  /** Smallest first, at least one. */
+  models: Model[];
+  gpu?: Part;
+  cpu?: Part;
+  ram?: Part;
+  sticks: Sticks;
+}) {
+  // Start with a mid-size model.
+  const [modelId, setModelId] = useState(models[Math.floor(models.length / 2)].id);
+  const [precision, setPrecision] = useState<Precision>("q4");
+  const [wantedContext, setContext] = useState<number>(8192);
   const [mode, setMode] = useState<Mode>("split");
   const [share, setShare] = useState<number | null>(null);
   const [price, setPrice] = useState("0.20");
 
-  const model = MODELS.find(({ id }) => id === modelId)!;
-  const precision = PRECISIONS.find(({ id }) => id === precisionId)!;
+  const model = models.find(({ id }) => id === modelId) ?? models[0];
+  const contexts = contextsOf(model);
+  const context = contexts.findLast((size) => size <= wantedContext) ?? contexts[0];
   const vram = gpu?.vram ?? null;
   const stickSize = ram?.stick.capacity;
   const memory = ram && stickSize && cpu?.memoryBandwidth
@@ -90,9 +99,9 @@ export default function LocalAi({ gpu, cpu, ram, sticks }: { gpu?: Part; cpu?: P
         <h2 id="local-ai-title">Run AI at home</h2>
         <p className={styles.intro}>See how fast your build writes with a local language model, and what the electricity costs.</p>
 
-        <Choice legend="Model" name="ai-model" value={modelId} onChange={setModelId}
-          options={MODELS.map(({ id, name }) => ({ value: id, label: name }))} />
-        <Choice legend="Precision" name="ai-precision" value={precisionId} onChange={setPrecisionId}
+        <Choice legend="Model" name="ai-model" value={model.id} onChange={setModelId}
+          options={models.map(({ id, name }) => ({ value: id, label: name }))} />
+        <Choice legend="Precision" name="ai-precision" value={precision} onChange={setPrecision}
           options={PRECISIONS.map(({ id, name, hint }) => ({ value: id, label: name, hint }))} />
         <Choice legend="Where the model runs" name="ai-mode" value={mode} onChange={setMode}
           options={MODES.map(({ id, name, hint }) => ({ value: id, label: name, hint }))} />
@@ -120,7 +129,7 @@ export default function LocalAi({ gpu, cpu, ram, sticks }: { gpu?: Part; cpu?: P
           <label>
             Context
             <select value={context} onChange={(event) => setContext(Number(event.target.value))}>
-              {CONTEXTS.map((size) => <option key={size} value={size}>{size.toLocaleString("en")} tokens</option>)}
+              {contexts.map((size) => <option key={size} value={size}>{size.toLocaleString("en")} tokens</option>)}
             </select>
           </label>
           <label>
@@ -134,7 +143,7 @@ export default function LocalAi({ gpu, cpu, ram, sticks }: { gpu?: Part; cpu?: P
         <div aria-live="polite">
           {problem ? <p className={styles.problem}>{problem}</p> : (
             <>
-              <p className={styles.speed}><strong>~{speed(result.tokensPerSecond)}</strong> tokens per second</p>
+              <p className={styles.speed}>{model.active < 1 && "Up to "}<strong>~{speed(result.tokensPerSecond)}</strong> tokens per second</p>
               {cost != null && (
                 <p className={styles.cost}>
                   About €{cost.toFixed(2)} of electricity per million tokens, at {Math.round(result.watts)} W
@@ -159,6 +168,12 @@ export default function LocalAi({ gpu, cpu, ram, sticks }: { gpu?: Part; cpu?: P
             The graphics card sets the speed in VRAM. In RAM, it is the slower of the processor and the sticks, and one stick
             halves the bandwidth of a dual channel processor. The motherboard is not part of the calculation.
           </p>
+          {model.active < 1 && (
+            <p>
+              This model is a mixture of experts: it only reads {Math.round(model.active * 100)}% of its weights for each
+              token. Its real speed is lower than this figure, because choosing the experts takes time too.
+            </p>
+          )}
           <p>1 GB of VRAM and 4 GB of RAM are kept for the system. Reading a long prompt takes extra time.</p>
         </details>
       </div>

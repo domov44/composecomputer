@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { findIssues, type Issue } from "@/lib/compatibility";
-import { factsOf, formatPrice, partOf, settle, STICKS, totals, type Selection, type Step, type Sticks } from "@/lib/configurator";
+import { factsOf, formatPrice, partOf, settle, STICKS, totals, type Part, type Selection, type Step, type Sticks } from "@/lib/configurator";
 import { bodoni, sofia } from "@/lib/fonts";
 import BuildStage from "./BuildStage";
+import type { Model } from "@/lib/localAi";
 import LocalAi from "./LocalAi";
 import type { Build } from "./scene";
 import styles from "./Configurator.module.css";
@@ -25,8 +26,16 @@ function Issues({ issues }: { issues: Issue[] }) {
 
 const countLabel = (sticks: Sticks) => (sticks === 1 ? "1 stick" : `${sticks} sticks`);
 
-export default function Configurator({ steps, initial, initialSticks }: {
+/** Memory is priced per stick in WordPress, but shown for the number of sticks chosen, like a kit in a shop. */
+function priceOf(step: Step, { price }: Part, sticks: Sticks) {
+  if (!price) return "No price yet";
+  if (step.id !== "ram") return formatPrice(price);
+  return `${formatPrice({ ...price, amount: price.amount * sticks })} for ${sticks} ${sticks === 1 ? "stick" : "sticks"}`;
+}
+
+export default function Configurator({ steps, models, initial, initialSticks }: {
   steps: Step[];
+  models: Model[];
   initial: Selection;
   initialSticks: Sticks;
 }) {
@@ -132,7 +141,7 @@ export default function Configurator({ steps, initial, initialSticks }: {
                               checked={checked} disabled={impossible}
                               onChange={() => change({ ...selection, [step.id]: option.slug })} />
                             <span className={styles.name}>{option.name}</span>
-                            <span className={styles.price}>{option.price ? `${formatPrice(option.price)}${step.id === "ram" ? " per stick" : ""}` : "No price yet"}</span>
+                            <span className={styles.price}>{priceOf(step, option, sticks)}</span>
                             {option.specs.length > 0 && <span className={styles.specs}>{option.specs.join(", ")}</span>}
                             <Issues issues={impossible ? found.filter(({ level }) => level === "blocking") : found} />
                             {!option.model && <span className={styles.specs}>No 3D model for this part</span>}
@@ -200,7 +209,7 @@ export default function Configurator({ steps, initial, initialSticks }: {
 
         <BuildStage build={build} label={`3D view of your PC: ${chosen.map(({ name }) => name).join(", ") || "no parts yet"}`} />
       </section>
-      <LocalAi gpu={gpu} cpu={pick("cpu")} ram={pick("ram")} sticks={sticks} />
+      {models.length > 0 && <LocalAi models={models} gpu={gpu} cpu={pick("cpu")} ram={pick("ram")} sticks={sticks} />}
     </>
   );
 }
