@@ -59,7 +59,7 @@ Le site laisse remplir tous les emplacements annoncés par les fiches :
 | Carte graphique | `pcieSwitchGpuPorts` avec un switch, sinon `motherboardPcieX16Count`, dans la limite des équerres du boîtier (`caseMaxGpuSlots`) | 1 |
 | Alimentation | `casePsuCount` | 1 |
 
-Sur une carte mère à plusieurs processeurs, un socket vide désactive sa part des emplacements RAM et PCIe, et la RAM se répartit à parts égales. L'URL garde les quantités dans `cpus`, `sticks`, `gpus` et `psus`.
+Sur une carte mère à plusieurs processeurs, un socket vide désactive sa part des emplacements RAM et PCIe, donc des équerres du boîtier, et la RAM se répartit à parts égales. L'URL garde les quantités dans `cpus`, `sticks`, `gpus` et `psus`.
 
 ### Créer une fiche composant
 
@@ -88,8 +88,8 @@ Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille 
 
 ## Ajouter quelque chose
 
-- **Une pièce** : crée sa fiche dans WordPress (étapes ci-dessus), avec son GLB. Aucun code à écrire si sa catégorie est déjà gérée.
-- **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`).
+- **Une pièce, un serveur** : suis `.agents/skills/add-pc-parts/SKILL.md`, de la recherche à la publication. Ses scripts remplissent les fiches et essaient les brouillons. Aucun code à écrire si la catégorie est déjà gérée.
+- **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`). `RACK_VIEWS` a deux séries de vues : `flat` pour un rack de moins de 2U, `tall` au-dessus. Le site choisit avec la hauteur de la fiche.
 - **Une règle de compatibilité** : ajoute une entrée dans `RULES`, et un test. Si une donnée manque, la règle renvoie `undefined`, pas une erreur.
 - **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`.
 - **Un bloc de page** : crée le composant, ajoute son fragment GraphQL et son cas dans `componentAdapter.tsx`.
@@ -103,7 +103,7 @@ GLB à l'échelle réelle, en mètres. Les pièces s'assemblent avec des nœuds 
 | Boîtier | `slot_motherboard`, `slot_psu` |
 | Boîtier rack | `slot_motherboard`, `slot_psu_1`…, `slot_pcie-switch`, et `slot_gpu_1`… si les cartes graphiques se fixent au châssis |
 | Carte mère | `plug`, `slot_cpu`, `slot_cpu_pin_1`, `slot_ram_1` à `slot_ram_4`, `slot_gpu`, `slot_gpu_2`… |
-| Carte mère à plusieurs processeurs | `slot_cpu_1`, `slot_cpu_1_pin_1`, `slot_cpu_2`…, et la RAM numérotée à tour de rôle entre les processeurs |
+| Carte mère à plusieurs processeurs | `slot_cpu_1`, `slot_cpu_1_pin_1`, `slot_cpu_2`…, avec la RAM et les ports PCIe numérotés à tour de rôle entre les processeurs |
 | Processeur | `plug`, `plug_pin_1` |
 | RAM, carte graphique, alimentation, switch PCIe | `plug` |
 
@@ -113,9 +113,10 @@ Une pièce en plus sans nœud pour elle est comptée, mais reste invisible en 3D
 
 - Si une pièce est mal placée, corrige les nœuds de son GLB, pas la position dans le code. Les positions de `MOUNTS` ne servent qu'aux modèles sans nœuds.
 - Les GLB vivent dans WordPress. Ne les commite jamais.
-- Pour créer ou modifier un modèle, lis `.agents/skills/pc-part-anchors/SKILL.md` : style attendu, modèles de référence, nœuds. Son script `scripts/anchors.mjs` pose et contrôle les nœuds, `scripts/render.mjs` fait des rendus.
+- La modélisation est confiée à un agent `gpt-6.3-astra` en effort moyen, jamais à un autre modèle. Le skill `add-pc-parts` donne ses réglages.
+- Pour créer ou modifier un modèle, cet agent lit `.agents/skills/pc-part-anchors/SKILL.md` : style attendu, modèles de référence, nœuds. Son script `scripts/anchors.mjs` pose et contrôle les nœuds, `scripts/render.mjs` fait des rendus.
 - Les modèles finis se livrent dans `model3d/`, ignoré par Git.
-- Si tu ajoutes ou renommes un nœud dans `scene.ts`, mets à jour le skill dans le même commit.
+- Si tu ajoutes ou renommes un nœud dans `scene.ts`, mets à jour ce skill dans le même commit.
 
 ## Estimations
 

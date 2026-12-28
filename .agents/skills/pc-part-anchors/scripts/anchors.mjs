@@ -20,7 +20,7 @@ const ROTATIONS = { slot_motherboard: [0.5, -0.5, 0.5, 0.5], slot_cpu: [-H, 0, 0
 const rotationOf = (name) => (name.endsWith("_pin_1") ? undefined : ROTATIONS[name.replace(/_\d+$/, "")]);
 const isAnchor = (name) => Object.values(TYPES).some((pattern) => pattern.test(name ?? ""));
 /** Un serveur a sa carte mère à plat : les rotations de la convention des tours ne s'y appliquent pas. */
-const isServer = (names) => names.some((name) => ["slot_cpu_1", "slot_gpu_1", "slot_pcie-switch"].includes(name));
+const isServer = (names) => names.some((name) => ["slot_cpu_1", "slot_gpu_1", "slot_psu_1", "slot_pcie-switch"].includes(name));
 const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 const fail = (text) => { console.error(`ERREUR : ${text}`); process.exit(1); };

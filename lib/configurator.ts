@@ -217,20 +217,26 @@ export function quantities(steps: Step[], selection: Selection, wanted: Counts) 
   const pick = (id: string) => partIn(steps, id, selection);
   const enclosure = pick("case"), board = pick("motherboard"), bridge = pick("pcie-switch");
   const stick = pick("ram")?.stick.capacity, thickness = pick("gpu")?.facts.thickness;
+  const expansion = enclosure?.expansionSlots;
 
   const sockets = board?.holds.cpu || 1;
   const cpus = selection.cpu ? Math.min(wanted.cpu, sockets) : 1;
   const slots = { ram: board?.holds.ram || DEFAULT_COUNTS.ram, gpu: board?.holds.gpu || 1 };
-  const reached = (count: number) => Math.max(1, Math.floor(count / sockets) * cpus);
+  // Slots are numbered in turn between the sockets: out of seven, the first processor has four and the second three.
+  const reached = (count: number, processors = cpus) =>
+    Math.max(1, Math.floor(count / sockets) * processors + Math.min(count % sockets, processors));
   const evenly = (count: number) => Math.max(1, Math.floor(count / cpus)) * cpus;
 
   const sticks = stick && board?.maxMemory ? board.maxMemory / stick : Infinity;
   // A card that is 2.5 slots thick blocks 3 of them.
-  const cards = thickness && enclosure?.expansionSlots ? Math.floor(enclosure.expansionSlots / Math.ceil(thickness)) : Infinity;
+  const cards = (processors: number) => {
+    const room = thickness && expansion ? Math.floor(reached(expansion, processors) / Math.ceil(thickness)) : Infinity;
+    return Math.max(1, Math.min(bridge?.holds.gpu || reached(slots.gpu, processors), room));
+  };
   const limits: Counts = {
     cpu: sockets,
     ram: evenly(Math.min(reached(slots.ram), sticks)),
-    gpu: Math.max(1, Math.min(bridge?.holds.gpu || reached(slots.gpu), cards)),
+    gpu: cards(bridge ? sockets : cpus),
     psu: enclosure?.holds.psu || 1,
   };
   const counts: Counts = {
@@ -244,10 +250,11 @@ export function quantities(steps: Step[], selection: Selection, wanted: Counts) 
     limits,
     /** Slots that only work with one more processor. */
     asleep: { ram: slots.ram - reached(slots.ram), gpu: bridge ? 0 : slots.gpu - reached(slots.gpu) },
-    /** Memory slots are numbered in turn between the sockets: slot 2 is next to the second processor. */
-    slotOf: (id: string, index: number) => (id === "ram" ? Math.floor(index / cpus) * sockets + (index % cpus) : index),
+    /** Slot 2 is next to the second processor. A server without expansion slots holds the cards itself, side by side. */
+    slotOf: (id: string, index: number) =>
+      (id === "ram" || (id === "gpu" && expansion && !bridge) ? Math.floor(index / cpus) * sockets + (index % cpus) : index),
     /** Graphics cards that exchange data without going from one processor to another. */
-    linked: bridge ? limits.gpu : Math.floor(slots.gpu / sockets),
+    linked: cards(bridge ? sockets : 1),
   };
 }
 

@@ -49,8 +49,8 @@ type Rule = { level: Level; between: [string, string]; check: (a: Facts, b: Fact
 
 const isAmd = (socket: string) => /^(AM\d|sTR|sWRX)/i.test(socket);
 
-/* Two rack units, in mm. Under this, a graphics card lies flat against the lid, where a fan gets no air. */
-const FLAT = 89;
+/** Two rack units, in mm. Under this, a graphics card lies flat against the lid, where a fan gets no air. */
+export const FLAT = 89;
 
 const RULES: Rule[] = [
   {
@@ -132,7 +132,7 @@ const RULES: Rule[] = [
     check: (gpu, enclosure) => {
       if (gpu.passive == null || !enclosure.height) return undefined;
       return gpu.passive && enclosure.height >= FLAT
-        ? "The graphics card has no fan: outside a server, it overheats unless you add a fan that blows through it."
+        ? "The graphics card has no fan: it overheats in this case unless you add a fan that blows through it."
         : null;
     },
   },

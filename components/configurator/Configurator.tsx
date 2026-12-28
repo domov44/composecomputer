@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { findIssues, type Issue } from "@/lib/compatibility";
+import { findIssues, FLAT, type Issue } from "@/lib/compatibility";
 import { countOf, DEFAULT_COUNTS, factsOf, formatPrice, openSteps, partOf, quantities, settle, totals, writeCounts, type Counts, type Part, type Selection, type Step } from "@/lib/configurator";
 import { bodoni, sofia } from "@/lib/fonts";
 import type { Model } from "@/lib/localAi";
@@ -114,7 +114,8 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
       const src = `/api/wordpress-media?url=${encodeURIComponent(shown.model)}`;
       return Array.from({ length: countOf(item.id, counts) }, (_, index) => ({ step: item.id, name: shown.name, src, slot: slotOf(item.id, index) }));
     });
-    return { parts, focus, ghostCase: !enclosure, rack: Boolean(enclosure?.rack), complete: focus === null };
+    const rack = !enclosure?.rack ? null : enclosure.facts.height && enclosure.facts.height < FLAT ? "flat" : "tall";
+    return { parts, focus, ghostCase: !enclosure, rack, complete: focus === null };
   }, [steps, selection, wanted, focus]);
 
   function change(value: Selection, amounts = wanted) {

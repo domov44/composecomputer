@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ajout de pièces PC"
+  short_description: "Recherche, fiches WordPress, 3D, tests et mise en ligne"
+  default_prompt: "Utilise $add-pc-parts pour chercher et ajouter cette pièce au configurateur."
