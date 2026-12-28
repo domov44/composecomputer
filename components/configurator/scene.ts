@@ -15,8 +15,10 @@ type Mount = {
 
 /*
  * Case axes: Y up, +Z front, glass panel on -X, origin at the centre of the footprint.
- * The positions were measured on the WordPress models. They follow ATX, so another ATX part modelled at real
- * scale with the same origin and axes fits too. A new category needs an entry here to appear in the 3D view.
+ * Parts are joined by empty nodes in the GLB files: the `plug` of a part goes on the slot of its category, and takes
+ * its direction. A case holds slot_motherboard and slot_psu, a motherboard holds slot_cpu, slot_ram_1, slot_ram_2 and
+ * slot_gpu. The positions below are only used when a model lacks these nodes. A new category needs an entry here to
+ * appear in the 3D view.
  */
 const MOUNTS: Record<string, Mount> = {
   case: { on: "case", at: [[0, 0, 0]], from: [0, 0, 0] },
@@ -52,7 +54,7 @@ export type Build = {
   complete: boolean;
 };
 
-type Placed = { step: string; src: string; holder: T.Group; model: T.Object3D | null; mount: Mount; progress: number; delay: number; leaving: boolean };
+type Placed = { step: string; slot: number; src: string; holder: T.Group; seat: T.Group; model: T.Object3D | null; mount: Mount; progress: number; delay: number; leaving: boolean };
 
 const damp = (from: number, to: number, speed: number, dt: number) => to + (from - to) * Math.exp(-speed * dt);
 
@@ -153,9 +155,30 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     for (const material of lights) material.emissive.set(GLOW);
   }
 
+  /** Matrix that puts the plug of a model on a slot, in the axes of the model that holds the slot. */
+  function fit(slot: T.Object3D | undefined, model: T.Object3D | null | undefined) {
+    const plug = model?.getObjectByName("plug");
+    if (!slot || !plug) return null;
+    slot.updateMatrix();
+    plug.updateMatrix();
+    return slot.matrix.clone().multiply(plug.matrix.clone().invert());
+  }
+
+  function join() {
+    const enclosure = placed.get("case:0")?.model;
+    const motherboard = placed.get("motherboard:0")?.model;
+    fit(enclosure?.getObjectByName("slot_motherboard"), motherboard)?.decompose(board.position, board.quaternion, board.scale);
+    for (const { step, slot, mount, seat, model } of placed.values()) {
+      if (step === "case" || step === "motherboard") continue;
+      const host = mount.on === "board" ? motherboard : enclosure;
+      const name = mount.at.length > 1 ? `slot_${step}_${slot + 1}` : `slot_${step}`;
+      fit(host?.getObjectByName(name), model)?.decompose(seat.position, seat.quaternion, seat.scale);
+    }
+  }
+
   async function add(id: string, { step, name, src, slot }: Build["parts"][number], delay: number) {
     const mount = MOUNTS[step];
-    const part: Placed = { step, src, holder: new T.Group(), model: null, mount, progress: 0, delay, leaving: false };
+    const part: Placed = { step, slot, src, holder: new T.Group(), seat: new T.Group(), model: null, mount, progress: 0, delay, leaving: false };
     placed.set(id, part);
     pending++;
     onLoading(true);
@@ -168,13 +191,13 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
         node.castShadow = !/glass|mesh|grille/i.test(node.name);
         node.receiveShadow = true;
       });
-      const seat = new T.Group();
-      seat.position.set(...mount.at[slot]);
-      seat.rotation.set(...(mount.rotate ?? [0, 0, 0]));
-      seat.add(model);
-      part.holder.add(seat);
+      part.seat.position.set(...mount.at[slot]);
+      part.seat.rotation.set(...(mount.rotate ?? [0, 0, 0]));
+      part.seat.add(model);
+      part.holder.add(part.seat);
       part.model = model;
       (mount.on === "board" ? board : scene).add(part.holder);
+      join();
       index();
     } catch (error) {
       if (signal.aborted) return;
