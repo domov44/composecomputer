@@ -73,8 +73,6 @@ Si la catégorie ou le format de la pièce n'est pas encore géré par le site e
 
 Sans prix actuel, remplis seulement le prix de lancement (`msrp`) : le site l'affiche à la place.
 
-Le site n'estime que l'IA : il ne lit plus les champs de FPS (`gamingFps…`, `gamingRtFps…`, `cpuGamingFps`). Laisse-les vides.
-
 ### Créer une fiche de modèle d'IA
 
 Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille des fichiers GGUF. Mets les sources et le détail des calculs dans les notes de la fiche. Sans le nombre de paramètres, les couches ou la taille du contexte en mémoire, le site ignore le modèle.
