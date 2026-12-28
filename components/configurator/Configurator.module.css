@@ -328,8 +328,11 @@
   gap: 8px 32px;
 }
 
-.issue {
+.issues > .issue {
   flex: 0 1 25em;
+}
+
+.issue {
   padding-left: 12px;
   border-left: 3px solid #e0a020;
   font-size: 15px;
