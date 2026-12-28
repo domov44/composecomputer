@@ -1,0 +1,104 @@
+---
+name: pc-part-anchors
+description: Style, niveau de détail et points d'ancrage (plug, slot_cpu, slot_gpu…) des modèles 3D GLB de pièces PC du configurateur. À utiliser pour créer, modifier ou exporter un boîtier, une carte mère, un processeur, une barrette de RAM, une carte graphique ou une alimentation en 3D. Pas pour les autres modèles 3D.
+---
+
+# Ancrages des pièces PC
+
+Le configurateur assemble les GLB avec des nœuds vides : il pose le `plug` de la pièce sur le `slot_…` du modèle qui la reçoit, position et rotation comprises. Un GLB de pièce PC est terminé quand ses ancrages passent `check` et que `join` montre la pièce au bon endroit.
+
+## Style et niveau de détail
+
+Avant de modéliser, télécharge la référence du même type et regarde-la sous plusieurs angles (`render.mjs`, plus bas). Le nouveau modèle doit sembler venir de la même série : même style, même niveau de détail.
+
+| Type | Référence | Triangles |
+|---|---|---|
+| `motherboard` | [Gigabyte B650M D3HP AX](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gigabyte-b650m-d3hp-ax-anchors.glb) (micro-ATX) | 14 000 |
+| `cpu` | [Ryzen 7 9800X3D](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/Ryzen-7-9800X3D-anchors.glb) | 12 000 |
+| `gpu` | [RTX 5090 FE](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/RTX-5090-FE-v2-anchors.glb) | 27 000 |
+| `ram` | [Trident Z5](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gskill-trident-z5-ddr5-8000-cl36-cartoon-anchors.glb), [Trident Z5 Neo](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gskill-trident-z5-neo-ddr5-6000-cl30-1x16gb-anchors.glb) | 800, plus une texture |
+| `case` | [Corsair 4000D](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/corsair-4000d-airflow-cartoon-3fans-anchors.glb) | 6 000 |
+| `psu` | [Corsair RM850x](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/corsair-rm850x-cartoon-anchors.glb) | 7 000, plus des textures |
+
+Si un lien ne marche plus, prends le GLB actuel dans la fiche de la pièce.
+
+- **Style** : cartoon propre. Volumes simples et nets, arêtes biseautées, couleurs unies avec peu de matériaux, reflets doux. Ni photo plaquée, ni usure, ni bruit. Gris très foncé plutôt que noir pur, qui devient illisible.
+- **Détail** : la pièce se reconnaît au premier regard. Modélise ce qui la distingue (forme du capot, ventilateurs, grilles, connecteurs, contacts dorés, vis visibles) et ses vrais logos et textes, lisibles et bien orientés. L'arrière et le dessous comptent aussi. Laisse de côté ce qui ne se voit pas à la taille du configurateur.
+- **Poids** : 60 à 450 Ko. Les triangles du tableau donnent un ordre de grandeur, pas un objectif.
+
+Les références servent au style et au détail. La forme et les cotes viennent des photos et de la fiche officielle de la vraie pièce : ne livre pas une référence modifiée.
+
+La scène du site reconnaît certains noms :
+
+| Nom | Effet |
+|---|---|
+| nœud contenant `glass`, `mesh` ou `grille` | ne projette pas d'ombre ; sur un boîtier, `glass` marque aussi la vitre |
+| nœud commençant par `Fan` (carte graphique) | tourne quand le PC s'allume ; il tourne autour de son axe Z local, donc place son origine au centre du ventilateur |
+| matériau `Light` | s'allume en jaune avec le PC, quelle que soit sa couleur |
+
+## Axes et échelle
+
+glTF : mètres, taille réelle, Y vers le haut. Le script affiche et lit des millimètres. Oriente le modèle ainsi avant de poser les ancrages, car leurs rotations en dépendent :
+
+| Type | Axes du modèle |
+|---|---|
+| `case` | +Y haut, +Z façade avant, -X vitre, sol à y = 0, centré en x et z |
+| `motherboard` | à plat : +Y sort de la carte côté composants, +X vers l'avant du boîtier (ports arrière en -X), +Z vers le bas du boîtier, centrée sur le PCB en x et z |
+| `cpu` | +Z sort du capot, +Y vers le haut de la carte mère, dessous à z = 0 |
+| `ram` | longueur sur X, encoche côté +X, +Y opposé aux contacts, contacts à y = 0 |
+| `gpu` | longueur sur X, équerre et sorties vidéo en -X, contacts PCIe vers -Y, ventilateurs vers +Z |
+| `psu` | +Y haut (grille du ventilateur), plaque arrière avec la prise secteur en -Z, dessous à y = 0 |
+
+Dans Blender (Z en haut), l'export glTF donne : x = X, y = Z, z = -Y.
+
+## Où poser chaque ancrage
+
+| Type | Ancrage | Point |
+|---|---|---|
+| `case` | `slot_motherboard` | centre du PCB, sur le dessus des entretoises, avec le cache des ports en face de l'ouverture arrière |
+| `case` | `slot_psu` | centre de l'ouverture arrière de l'alimentation, face intérieure du panneau |
+| `motherboard` | `plug` | centre du PCB, face arrière. Pour une carte plus courte que l'ATX, centre d'une carte ATX alignée sur son bord haut : z = 152,5 - hauteur / 2, soit +30,5 en micro-ATX |
+| `motherboard` | `slot_cpu` | centre du socket, hauteur où repose le dessous du processeur |
+| `motherboard` | `slot_ram_1` | 2e port RAM en partant du processeur : milieu de la longueur et de la largeur, bord supérieur du port |
+| `motherboard` | `slot_ram_2` | pareil, 4e port |
+| `motherboard` | `slot_gpu` | premier port PCIe x16 : centre du détrompeur, milieu de la largeur, bord supérieur du port |
+| `cpu` | `plug` | centre du dessous |
+| `ram` | `plug` | milieu de la longueur et de l'épaisseur, à la hauteur qui affleure le bord du port (4,8 mm sur les modèles actuels) |
+| `gpu` | `plug` | centre de l'encoche du connecteur PCIe, milieu de l'épaisseur de son PCB, haut des contacts dorés |
+| `psu` | `plug` | centre de la plaque arrière, sur sa face extérieure, sans compter la prise ni l'interrupteur qui dépassent |
+
+Mesure ces points sur la géométrie du modèle. Ne recopie pas les coordonnées d'une autre pièce.
+
+Contrôle le port PCIe d'une carte mère : les équerres du boîtier sont espacées de 20,32 mm. Par rapport au `plug`, `slot_gpu` doit donc tomber vers z = 10,9 ou 31,2 mm. Si ce n'est pas le cas, le port est mal placé sur le modèle : corrige sa géométrie, pas seulement l'ancrage. La MSI B650 du site a ce défaut (41 mm), ne la prends pas comme repère.
+
+Seuls ces types et ces noms sont lus par le site. Pour une autre pièce (ventirad, SSD…), dis-le à l'utilisateur au lieu d'inventer un nom.
+
+## Méthode
+
+`scripts/anchors.mjs` (dans le dossier de ce skill, Node sans dépendance) ajoute les nœuds sans toucher à la géométrie et applique les rotations de la convention :
+
+```bash
+node scripts/anchors.mjs measure modele.glb                # taille, ancrages présents, objets
+node scripts/anchors.mjs measure modele.glb "pcie|contact"  # morceaux des objets ou matériaux filtrés
+node scripts/anchors.mjs add modele.glb modele-anchors.glb motherboard plug=0,-2,0 slot_cpu=6.9,6.4,-64.6 slot_ram_1=… slot_ram_2=… slot_gpu=…
+node scripts/anchors.mjs check modele-anchors.glb motherboard
+node scripts/anchors.mjs join carte-mere.glb carte-graphique.glb slot_gpu   # où la pièce arrive une fois branchée
+
+node scripts/render.mjs 9801 vues.png modele.glb                            # rendu sous 6 angles
+node scripts/render.mjs 9801 pc.png hide=glass case=a.glb motherboard=b.glb cpu=c.glb ram=d.glb gpu=e.glb psu=f.glb
+```
+
+`render.mjs` a besoin de Chrome et des dépendances du projet (`npm install`). Donne un port différent à chaque rendu lancé en parallèle. L'en-tête du script décrit les autres options.
+
+Si tu génères le modèle par script, tu connais déjà les cotes : pars d'elles. Lance `add` en dernier, après toute optimisation : un outil comme gltf-transform peut supprimer les nœuds vides ou les déplacer. `measure` ne lit pas une géométrie compressée (Draco, meshopt) : mesure avant la compression, puis lance `add` et `check` sur le fichier compressé.
+
+Pour `join`, prends une pièce déjà ancrée du site : son GLB se télécharge depuis sa fiche, dans `/components/<slug>`. Vérifie :
+
+- carte graphique : les contacts entrent dans le port PCIe et l'équerre arrive à l'arrière du boîtier ;
+- RAM et processeur : la pièce est dans le port, ni en l'air ni à travers le PCB ;
+- alimentation : la plaque arrière touche le panneau, l'ouverture est bien percée derrière et le bloc reste dans le boîtier ;
+- carte mère : elle reste dans le boîtier, ports face à l'ouverture.
+
+`check` et `join` ne voient ni un port mal placé, ni une paroi qui bouche une ouverture. Fais donc un rendu de la pièce à côté de sa référence, puis de l'assemblage, regarde-les et corrige.
+
+Livre le modèle final dans le dossier `model3d/`, à la racine du projet en cours : `model3d/<slug>-anchors.glb`, avec le slug de la fiche. Crée le dossier s'il n'existe pas, et n'écrase pas un modèle déjà livré sans demande de l'utilisateur. N'y mets que les modèles finis : garde le GLB d'origine, les scripts et les rendus dans ton dossier de travail. Ne commite jamais les GLB, `model3d/` compris. Dans ta réponse, donne le fichier, les ancrages avec leurs coordonnées en mm et ce que tu n'as pas pu vérifier.
