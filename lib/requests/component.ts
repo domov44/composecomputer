@@ -109,20 +109,36 @@ export type BuildComponent = {
     currency: string[] | null;
     model3dGlb: { node: { mediaItemUrl: string } | null } | null;
   } | null;
-  componentCpu: { cpuSocket: string | null; cpuMemoryTypes: string | string[] | null; cpuTdpW: number | null; cpuMemoryBandwidthGbs: number | null; cpuMemoryChannels: number | null } | null;
+  /* ACF select fields come back as lists, even with a single choice. */
+  componentCpu: {
+    cpuSocket: string[] | null;
+    cpuMemoryTypes: string[] | null;
+    cpuMemorySpeedMts: number | null;
+    cpuTdpW: number | null;
+    cpuMemoryBandwidthGbs: number | null;
+    cpuMemoryChannels: number | null;
+  } | null;
   componentMotherboard: {
-    motherboardSocket: string | null;
-    motherboardFormFactor: string | string[] | null;
-    motherboardMemoryType: string | string[] | null;
+    motherboardSocket: string[] | null;
+    motherboardFormFactor: string[] | null;
+    motherboardMemoryType: string[] | null;
   } | null;
   componentGpu: { gpuPowerW: number | null; gpuLengthMm: number | null; recommendedPsuW: number | null; vramCapacityGb: number | null; memoryBandwidthGbs: number | null } | null;
   componentRam: {
-    ramMemoryType: string | string[] | null;
+    ramMemoryType: string[] | null;
     /** One stick, not the kit. */
     ramModuleCapacityGb: number | null;
     ramSpeedMts: number | null;
     ramCasLatency: number | null;
+    ramXmp: boolean | null;
+    ramExpo: boolean | null;
   } | null;
+  componentCase: {
+    caseMotherboardFormFactors: string[] | null;
+    caseMaxGpuLengthMm: number | null;
+    caseMaxPsuLengthMm: number | null;
+  } | null;
+  componentPsu: { psuPowerW: number | null; psuLengthMm: number | null; psuEfficiency: string[] | null } | null;
 };
 
 /** Every published component, with only the fields the configurator needs. */
@@ -149,10 +165,12 @@ export async function getBuildComponents(): Promise<BuildComponent[]> {
                 currency
                 model3dGlb { node { mediaItemUrl } }
               }
-              componentCpu { cpuSocket cpuMemoryTypes cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
+              componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
               componentMotherboard { motherboardSocket motherboardFormFactor motherboardMemoryType }
               componentGpu { gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs }
-              componentRam { ramMemoryType ramModuleCapacityGb ramSpeedMts ramCasLatency }
+              componentRam { ramMemoryType ramModuleCapacityGb ramSpeedMts ramCasLatency ramXmp ramExpo }
+              componentCase { caseMotherboardFormFactors caseMaxGpuLengthMm caseMaxPsuLengthMm }
+              componentPsu { psuPowerW psuLengthMm psuEfficiency }
             }
           }
         }

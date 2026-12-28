@@ -151,13 +151,13 @@
 }
 
 .specs,
-.problem,
+.issue,
 .note {
   font-size: 15px;
 }
 
 .specs,
-.problem {
+.issue {
   grid-column: 1 / -1;
 }
 
@@ -166,11 +166,37 @@
   color: var(--quiet);
 }
 
-.problem {
+.issue {
+  display: block;
   margin-top: 6px;
   padding: 6px 10px;
+  color: #4a3500;
+  background: #ffecc2;
+}
+
+.issue[data-level="blocking"] {
   color: #5a1a00;
   background: #ffd9b8;
+}
+
+.issue[data-level="unknown"] {
+  padding: 0;
+  color: inherit;
+  background: none;
+}
+
+.option:has(:disabled),
+.option input:disabled {
+  cursor: not-allowed;
+}
+
+.option:has(:disabled) {
+  border-color: var(--line);
+  background: transparent;
+}
+
+.option:has(:disabled) .name {
+  color: var(--quiet);
 }
 
 .note {

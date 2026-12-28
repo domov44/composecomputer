@@ -1,3 +1,4 @@
+import type { Facts } from "./compatibility";
 import type { BuildComponent } from "./requests/component";
 
 export type Part = {
@@ -7,9 +8,7 @@ export type Part = {
   specs: string[];
   price: { amount: number; currency: string } | null;
   model: string | null;
-  socket: string | null;
-  memory: string[];
-  recommendedPsuW: number | null;
+  facts: Facts;
   watts: number | null;
   /** GB and GB/s. */
   vram: { capacity: number; bandwidth: number } | null;
@@ -39,14 +38,14 @@ const STEPS: { id: string; label: string; needs?: string }[] = [
   { id: "monitor", label: "Monitor" },
 ];
 
-const list = (value: string | string[] | null | undefined) => (value ? [value].flat() : []);
-
 function toPart(component: BuildComponent): Part {
   const { componentGeneral: general, componentCpu: cpu, componentMotherboard: board, componentGpu: gpu, componentRam: ram } = component;
+  const { componentCase: enclosure, componentPsu: psu } = component;
   const amount = general?.currentPrice ?? general?.msrp;
   const currency = general?.currency?.[0];
-  const socket = cpu?.cpuSocket || board?.motherboardSocket || null;
-  const memory = [...list(cpu?.cpuMemoryTypes), ...list(board?.motherboardMemoryType)];
+  const socket = cpu?.cpuSocket?.[0] ?? board?.motherboardSocket?.[0] ?? null;
+  const memory = cpu?.cpuMemoryTypes ?? board?.motherboardMemoryType ?? ram?.ramMemoryType ?? [];
+  const boardSize = board?.motherboardFormFactor?.[0] ?? null;
   const watts = cpu?.cpuTdpW ?? gpu?.gpuPowerW;
 
   return {
@@ -56,19 +55,32 @@ function toPart(component: BuildComponent): Part {
       general?.generation,
       socket && `Socket ${socket}`,
       ...memory,
-      ...list(board?.motherboardFormFactor),
+      boardSize,
+      enclosure?.caseMotherboardFormFactors?.length && `Up to ${enclosure.caseMotherboardFormFactors[0]}`,
+      psu?.psuPowerW && `${psu.psuPowerW} W`,
+      psu?.psuEfficiency?.[0] && `80 PLUS ${psu.psuEfficiency[0]}`,
       gpu?.gpuLengthMm && `${gpu.gpuLengthMm} mm`,
       watts && `${watts} W`,
       ram?.ramModuleCapacityGb && `${ram.ramModuleCapacityGb} GB per stick`,
-      ...list(ram?.ramMemoryType),
       ram?.ramSpeedMts && `${ram.ramSpeedMts} MT/s`,
       ram?.ramCasLatency && `CL${ram.ramCasLatency}`,
     ].filter((spec): spec is string => Boolean(spec)),
     price: amount != null && currency && /^[A-Z]{3}$/.test(currency) ? { amount, currency } : null,
     model: general?.model3dGlb?.node?.mediaItemUrl ?? null,
-    socket,
-    memory,
-    recommendedPsuW: gpu?.recommendedPsuW ?? null,
+    facts: {
+      socket,
+      memory,
+      boardSize,
+      boardSizes: enclosure?.caseMotherboardFormFactors ?? [],
+      length: gpu?.gpuLengthMm ?? psu?.psuLengthMm ?? null,
+      maxGpuLength: enclosure?.caseMaxGpuLengthMm ?? null,
+      maxPsuLength: enclosure?.caseMaxPsuLengthMm ?? null,
+      power: psu?.psuPowerW ?? null,
+      recommendedPower: gpu?.recommendedPsuW ?? null,
+      memorySpeed: ram?.ramSpeedMts ?? cpu?.cpuMemorySpeedMts ?? null,
+      xmp: Boolean(ram?.ramXmp),
+      expo: Boolean(ram?.ramExpo),
+    },
     watts: watts ?? null,
     vram: gpu?.vramCapacityGb && gpu.memoryBandwidthGbs
       ? { capacity: gpu.vramCapacityGb, bandwidth: gpu.memoryBandwidthGbs }
@@ -121,21 +133,12 @@ export function parseConfig(steps: Step[], config: string): Selection {
   return settle(steps, Object.fromEntries(found));
 }
 
-/** Why `part` would not work with the rest of the build. Fields left empty in WordPress are not judged. */
-export function conflict(steps: Step[], selection: Selection, step: Step, part: Part): string | null {
-  const otherId = { cpu: "motherboard", motherboard: "cpu" }[step.id];
-  const otherStep = steps.find(({ id }) => id === otherId);
-  const other = partOf(otherStep, selection);
-  if (!otherStep || !other) return null;
-
-  const label = otherStep.label.toLowerCase();
-  if (part.socket && other.socket && part.socket !== other.socket) {
-    return `Uses socket ${part.socket}, but your ${label} uses ${other.socket}.`;
-  }
-  if (part.memory.length && other.memory.length && !part.memory.some((type) => other.memory.includes(type))) {
-    return `Uses ${part.memory.join("/")} memory, but your ${label} uses ${other.memory.join("/")}.`;
-  }
-  return null;
+/** Facts of the chosen parts by category, with `part` in place of the current choice of its step when given. */
+export function factsOf(steps: Step[], selection: Selection, step?: Step, part?: Part) {
+  return Object.fromEntries(steps.flatMap((item) => {
+    const chosen = part && item === step ? part : partOf(item, selection);
+    return chosen ? [[item.id, chosen.facts]] : [];
+  }));
 }
 
 export function formatPrice({ amount, currency }: { amount: number; currency: string }) {

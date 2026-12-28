@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { conflict, formatPrice, partOf, settle, STICKS, totals, type Selection, type Step, type Sticks } from "@/lib/configurator";
+import { findIssues, type Issue } from "@/lib/compatibility";
+import { factsOf, formatPrice, partOf, settle, STICKS, totals, type Selection, type Step, type Sticks } from "@/lib/configurator";
 import { bodoni, sofia } from "@/lib/fonts";
 import BuildStage from "./BuildStage";
 import LocalAi from "./LocalAi";
@@ -11,6 +12,16 @@ import styles from "./Configurator.module.css";
 
 const nextStep = (steps: Step[], selection: Selection) =>
   steps.find((step) => !selection[step.id] && (!step.needs || selection[step.needs])) ?? null;
+
+const ISSUE_LABELS: Record<Issue["level"], string> = { blocking: "Does not fit.", warning: "Good to know.", unknown: "" };
+
+function Issues({ issues }: { issues: Issue[] }) {
+  return issues.map(({ level, text }) => (
+    <span key={text} className={styles.issue} data-level={level}>
+      {ISSUE_LABELS[level] && <strong>{ISSUE_LABELS[level]} </strong>}{text}
+    </span>
+  ));
+}
 
 const countLabel = (sticks: Sticks) => (sticks === 1 ? "1 stick" : `${sticks} sticks`);
 
@@ -28,6 +39,8 @@ export default function Configurator({ steps, initial, initialSticks }: {
   const chosen = steps.flatMap((step) => partOf(step, selection) ?? []);
   const complete = chosen.length === steps.length;
   const next = nextStep(steps, selection);
+  const issues = findIssues(factsOf(steps, selection));
+  const blocked = issues.some(({ level }) => level === "blocking");
   const pick = (id: string) => partOf(steps.find((step) => step.id === id), selection);
   const gpu = pick("gpu");
   const sums = totals(chosen.map((part) => ({ part, count: part.slug === selection.ram ? sticks : 1 })));
@@ -109,16 +122,19 @@ export default function Configurator({ steps, initial, initialSticks }: {
                     <fieldset>
                       <legend className={styles.srOnly}>{step.label}</legend>
                       {step.parts.map((option) => {
-                        const problem = conflict(steps, selection, step, option);
+                        const found = findIssues(factsOf(steps, selection, step, option), step.id);
+                        const checked = selection[step.id] === option.slug;
+                        // A part that is already in stays selectable, so it can be seen and removed.
+                        const impossible = !checked && found[0]?.level === "blocking";
                         return (
                           <label key={option.slug} className={styles.option}>
                             <input type="radio" name={`build-${step.id}`} value={option.slug}
-                              checked={selection[step.id] === option.slug}
+                              checked={checked} disabled={impossible}
                               onChange={() => change({ ...selection, [step.id]: option.slug })} />
                             <span className={styles.name}>{option.name}</span>
                             <span className={styles.price}>{option.price ? `${formatPrice(option.price)}${step.id === "ram" ? " per stick" : ""}` : "No price yet"}</span>
                             {option.specs.length > 0 && <span className={styles.specs}>{option.specs.join(", ")}</span>}
-                            {problem && <span className={styles.problem}>{problem}</span>}
+                            <Issues issues={impossible ? found.filter(({ level }) => level === "blocking") : found} />
                             {!option.model && <span className={styles.specs}>No 3D model for this part</span>}
                           </label>
                         );
@@ -136,10 +152,6 @@ export default function Configurator({ steps, initial, initialSticks }: {
                           </label>
                         ))}
                       </fieldset>
-                    )}
-
-                    {step.id === "psu" && gpu?.recommendedPsuW && (
-                      <p className={styles.note}>Your {gpu.name} needs a power supply of {gpu.recommendedPsuW} W or more.</p>
                     )}
 
                     {part && (
@@ -166,7 +178,7 @@ export default function Configurator({ steps, initial, initialSticks }: {
 
           <div className={styles.summary} data-summary tabIndex={-1}>
             <p className={styles.total}>
-              <span>{complete ? "Your build is complete" : `${chosen.length} of ${steps.length} parts chosen`}</span>
+              <span>{complete ? (blocked ? "Some parts do not fit together" : "Your build is complete") : `${chosen.length} of ${steps.length} parts chosen`}</span>
               {sums.length > 0 && <strong>{sums.map(formatPrice).join(" + ")}</strong>}
             </p>
             {sums.length > 0 && unpriced > 0 && (
@@ -174,7 +186,8 @@ export default function Configurator({ steps, initial, initialSticks }: {
                 {unpriced === 1 ? "1 part has no price yet and is" : `${unpriced} parts have no price yet and are`} not in this total.
               </p>
             )}
-            {chosen.length > 0 && (
+            {!open && <Issues issues={issues} />}
+          {chosen.length > 0 && (
               <div className={styles.actions}>
                 <button type="button" className={complete && !open ? styles.primary : styles.link} onClick={copyLink}>
                   {copied ? "Link copied" : "Copy link to this build"}
