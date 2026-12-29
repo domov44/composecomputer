@@ -1,7 +1,12 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createDots } from "./dots";
+import { watchHand } from "./hand";
+import { createMarks } from "./marks";
+import { createLibrary, dispose, type Model } from "./models";
+import { createPictures } from "./pictures";
+import { createSketch, type Sketch } from "./sketch";
 
 type Vec = [number, number, number];
 type Mount = {
@@ -10,7 +15,10 @@ type Mount = {
   /** Where the model origin goes, one entry per slot. In metres, like the GLB files. */
   at: Vec[];
   rotate?: Vec;
+  /** Where the part waits before it is plugged in. */
   from: Vec;
+  /** Point shown by the marks, from the middle of the part to its sides (0.5). */
+  mark?: Vec;
 };
 
 /*
@@ -20,90 +28,109 @@ type Mount = {
  * The positions below are fallbacks for older models without anchors.
  */
 const MOUNTS: Record<string, Mount> = {
-  case: { on: "case", at: [[0, 0, 0]], from: [0, 0, 0] },
-  motherboard: { on: "board", at: [[0, 0, 0]], from: [0, 0.4, 0] },
-  cpu: { on: "board", at: [[0.0069, 0.0065, -0.0646]], rotate: [-Math.PI / 2, 0, 0], from: [0, 0.16, 0] },
+  case: { on: "case", at: [[0, 0, 0]], from: [0, 0.06, 0], mark: [0, 0.5, 0.3] },
+  /* a corner that no other part covers */
+  motherboard: { on: "board", at: [[0, 0, 0]], from: [0, 0.2, 0], mark: [0.36, 0, 0.36] },
+  cpu: { on: "board", at: [[0.0069, 0.0065, -0.0646]], rotate: [-Math.PI / 2, 0, 0], from: [0, 0.07, 0], mark: [0.5, 0, 0] },
   /* the two light slots. A single stick goes in the first one, second from the processor */
-  ram: { on: "board", at: [[0.0718, 0.0067, -0.0646], [0.0888, 0.0067, -0.0646]], rotate: [0, -Math.PI / 2, 0], from: [0, 0.2, 0] },
-  gpu: { on: "board", at: [[0.026, 0.0815, 0.041]], from: [0, 0.35, 0] },
-  "pcie-switch": { on: "case", at: [], from: [0, 0.25, 0] },
-  psu: { on: "case", at: [[0, 0.016, -0.152]], from: [0, 0, -0.35] },
+  ram: { on: "board", at: [[0.0718, 0.0067, -0.0646], [0.0888, 0.0067, -0.0646]], rotate: [0, -Math.PI / 2, 0], from: [0, 0.08, 0], mark: [0.4, 0.5, 0] },
+  gpu: { on: "board", at: [[0.026, 0.0815, 0.041]], from: [0, 0.14, 0], mark: [0.46, 0.3, 0] },
+  "pcie-switch": { on: "case", at: [], from: [0, 0.12, 0] },
+  psu: { on: "case", at: [[0, 0.016, -0.152]], from: [0, 0, -0.26], mark: [0, 0, 0.5] },
 };
 const BOARD = new T.Vector3(0.0625, 0.297, -0.1);
 
-/* Camera per step. look: point to frame (case axes), from: direction of the camera, radius: what must fit around it */
-const VIEWS: Record<string, { look: Vec; from: Vec; radius: number }> = {
-  overview: { look: [0, 0.25, 0], from: [-0.85, 0.32, 0.62], radius: 0.36 },
-  /* narrow screens: lower in the frame, because the speed is written above the PC */
-  complete: { look: [0, 0.35, 0], from: [-0.85, 0.24, 0.62], radius: 0.43 },
-  motherboard: { look: [0.02, 0.28, -0.03], from: [-1, 0.2, 0.42], radius: 0.33 },
-  cpu: { look: [0.05, 0.35, -0.08], from: [-1, 0.32, 0.5], radius: 0.12 },
+/*
+ * Camera per step. look: point to frame (case axes), from: direction of the camera, radius: what must fit above and under
+ * it, wide: how much more must fit on its sides.
+ */
+const VIEWS: Record<string, { look: Vec; from: Vec; radius: number; wide?: number }> = {
+  overview: { look: [0, 0.235, 0], from: [-0.85, 0.32, 0.62], radius: 0.33 },
+  motherboard: { look: [0.02, 0.28, -0.03], from: [-1, 0.2, 0.42], radius: 0.24 },
+  cpu: { look: [0.05, 0.35, -0.08], from: [-1, 0.32, 0.5], radius: 0.125 },
   ram: { look: [0.04, 0.35, -0.04], from: [-1, 0.3, 0.62], radius: 0.14 },
-  gpu: { look: [0, 0.27, -0.04], from: [-1, 0.2, 0.55], radius: 0.24 },
-  psu: { look: [0, 0.14, -0.1], from: [-1, 0.3, 0.3], radius: 0.24 },
+  gpu: { look: [0, 0.27, -0.04], from: [-1, 0.2, 0.55], radius: 0.2 },
+  psu: { look: [0, 0.14, -0.08], from: [-1, 0.3, 0.3], radius: 0.18 },
 };
 
 /* A flat rack is long, with the graphics cards at the front. A tall one is laid out like a tower on its side. */
 const RACK_VIEWS: Record<"flat" | "tall", typeof VIEWS> = {
   flat: {
-    overview: { look: [0, 0.02, 0], from: [-1, 1.3, 0.6], radius: 0.52 },
-    complete: { look: [0, 0.17, 0], from: [-1, 1.3, 0.6], radius: 0.59 },
-    motherboard: { look: [0, 0.02, -0.22], from: [-0.5, 1.6, 0.5], radius: 0.31 },
-    cpu: { look: [0, 0.02, -0.14], from: [-0.2, 1.6, 0.5], radius: 0.19 },
-    ram: { look: [0, 0.02, -0.14], from: [-0.5, 1.4, 0.5], radius: 0.24 },
-    "pcie-switch": { look: [0, 0.02, 0.11], from: [-0.4, 1.5, 0.6], radius: 0.24 },
-    gpu: { look: [0, 0.02, 0.29], from: [-0.5, 1.5, 0.5], radius: 0.28 },
-    psu: { look: [-0.12, 0.02, -0.34], from: [-0.6, 1.1, -1], radius: 0.18 },
+    overview: { look: [0, 0.02, 0], from: [-1, 1.3, 0.6], radius: 0.37, wide: 1.46 },
+    motherboard: { look: [0, 0.02, -0.22], from: [-0.5, 1.6, 0.5], radius: 0.28 },
+    cpu: { look: [0, 0.02, -0.14], from: [-0.2, 1.6, 0.5], radius: 0.17 },
+    ram: { look: [0, 0.02, -0.14], from: [-0.5, 1.4, 0.5], radius: 0.21 },
+    "pcie-switch": { look: [0, 0.02, 0.11], from: [-0.4, 1.5, 0.6], radius: 0.21 },
+    gpu: { look: [0, 0.02, 0.29], from: [-0.5, 1.5, 0.5], radius: 0.25 },
+    psu: { look: [-0.12, 0.02, -0.34], from: [-0.6, 1.1, -1], radius: 0.16 },
   },
   tall: {
-    overview: { look: [-0.03, 0.07, 0], from: [-0.45, 1.1, 0.95], radius: 0.42 },
-    complete: { look: [0, 0.22, 0], from: [-0.45, 1.1, 0.95], radius: 0.47 },
-    motherboard: { look: [-0.03, 0.03, -0.05], from: [-0.3, 1.6, 0.8], radius: 0.25 },
-    cpu: { look: [0.02, 0.03, -0.05], from: [-0.2, 1.6, 0.8], radius: 0.17 },
-    ram: { look: [0.02, 0.04, -0.05], from: [-0.2, 1.5, 0.9], radius: 0.19 },
-    gpu: { look: [-0.1, 0.09, -0.06], from: [-0.35, 1.3, 0.95], radius: 0.24 },
-    psu: { look: [0.15, 0.08, -0.13], from: [-0.45, 1.2, 0.8], radius: 0.18 },
+    overview: { look: [0, 0.07, 0.015], from: [-0.45, 1.1, 0.95], radius: 0.35 },
+    motherboard: { look: [-0.03, 0.03, -0.05], from: [-0.3, 1.6, 0.8], radius: 0.22 },
+    cpu: { look: [0.02, 0.03, -0.05], from: [-0.2, 1.6, 0.8], radius: 0.14 },
+    ram: { look: [0.02, 0.04, -0.05], from: [-0.2, 1.5, 0.9], radius: 0.16 },
+    gpu: { look: [-0.1, 0.09, -0.06], from: [-0.35, 1.3, 0.95], radius: 0.21 },
+    psu: { look: [0.15, 0.08, -0.13], from: [-0.45, 1.2, 0.8], radius: 0.16 },
   },
 };
 
 const GLOW = 0xffdf9a;
-const GHOST = 0.16;
+/* the dots turn with the PC, but never faster than the pointer that drags it */
+const FOLLOW = 0.08;
+/* their own speed, in radians per second */
+const DRIFT = 0.012;
 
+export type Look = "real" | "sketch" | "misfit";
+export type Placement = { step: string; name: string; src: string; slot: number; look: Look };
 export type Build = {
-  parts: { step: string; name: string; src: string; slot: number }[];
+  /** The chosen parts, and the ones drawn where something is missing or being tried. */
+  parts: Placement[];
+  /** The step in view. Null for the whole PC. */
   focus: string | null;
-  ghostCase: boolean;
   /** A server case, seen from above. Null for a tower. */
   rack: "flat" | "tall" | null;
   /** All the parts are in: close the glass panel and switch the PC on. */
   complete: boolean;
 };
 
-type Placed = { step: string; slot: number; src: string; holder: T.Group; seat: T.Group; model: T.Object3D | null; mount: Mount; progress: number; delay: number; leaving: boolean };
+/** Middle of a part, its rotation and its size, in world axes. */
+type Pose = { at: T.Vector3; turn: T.Quaternion; scale: number };
+type Leg = { to: (part: Placed, pose: Pose) => void; time: number; ease: (k: number) => number };
+type Placed = {
+  step: string; slot: number; src: string; look: Look; mount: Mount;
+  holder: T.Group; seat: T.Group;
+  model: Model | null; sketch: Sketch | null;
+  /** The way left to its slot, or out of the PC. Empty: the part is in place. */
+  legs: Leg[]; from: Pose; pose: Pose; clock: number;
+};
 
+const newPose = (): Pose => ({ at: new T.Vector3(), turn: new T.Quaternion(), scale: 1 });
+const copyPose = (to: Pose, from: Pose) => { to.at.copy(from.at); to.turn.copy(from.turn); to.scale = from.scale; };
 const damp = (from: number, to: number, speed: number, dt: number) => to + (from - to) * Math.exp(-speed * dt);
+const easeInOut = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
+const easeIn = (k: number) => k * k;
+/** The shortest way between two directions. */
+const arc = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-function dispose(root: T.Object3D) {
-  root.traverse((node) => {
-    const { geometry, material } = node as T.Mesh;
-    geometry?.dispose();
-    for (const item of material ? [material].flat() : []) {
-      for (const value of Object.values(item)) if (value instanceof T.Texture) value.dispose();
-      item.dispose();
-    }
-  });
-}
-
-export function createBuildScene({ canvas, tray, signal, onLoading, onPartError }: {
+export function createBuildScene({ canvas, backdrop, root, signal, onLoading, onPartError, onPick, onCarry, onDrop }: {
   canvas: HTMLCanvasElement;
-  /** Covers the left of the canvas on wide screens: the model is framed in the space left. */
-  tray: HTMLElement;
+  /** Behind the PC, for the dots. */
+  backdrop: HTMLCanvasElement;
+  /** Holds the page elements tied to the model: marks, pictures, and `data-covers`, which hide a side of the view. */
+  root: HTMLElement;
   signal: AbortSignal;
   onLoading: (loading: boolean) => void;
   onPartError: (name: string) => void;
+  /** The visitor clicked a part in the PC. */
+  onPick: (step: string) => void;
+  /** The visitor holds a part of the shelf. Null once it is let go. */
+  onCarry: (part: string | null) => void;
+  /** The visitor let go of a part over the PC. Returns false if it does not fit. */
+  onDrop: (part: string) => boolean;
 }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.NeutralToneMapping;
 
@@ -128,96 +155,81 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   lamp.position.set(-0.06, 0.43, 0.06);
   const floor = new T.Mesh(new T.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: 0.28 }));
   floor.receiveShadow = true;
-  scene.add(key, key.target, lamp, floor);
+  /* the PC. `board` holds the parts plugged in the motherboard */
+  const world = new T.Group(), board = new T.Group();
+  scene.add(key, key.target, lamp, world.add(floor, board));
 
-  const board = new T.Group();
-  board.position.copy(BOARD);
-  board.quaternion.setFromRotationMatrix(
-    new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(-1, 0, 0), new T.Vector3(0, -1, 0)),
-  );
-  const defaultBoardRotation = board.quaternion.clone();
-  scene.add(board);
+  const defaultBoard = new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(-1, 0, 0), new T.Vector3(0, -1, 0)).setPosition(BOARD);
 
   const camera = new T.PerspectiveCamera(26, 1, 0.02, 12);
+  const halfLens = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.minDistance = 0.2;
-  /* moving the camera sideways must not lose the PC */
-  controls.cursor.set(0, 0.25, 0);
-  controls.maxTargetRadius = 0.4;
   controls.minPolarAngle = 0.4;
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
   /* vertical swipes still scroll the page */
   canvas.style.touchAction = "pan-y";
 
-  const loader = new GLTFLoader();
-  // Identical parts share geometry and textures until their last copy leaves the scene.
-  const assets = new Map<string, { model: Promise<T.Group>; users: number }>();
-  function acquire(src: string) {
-    let asset = assets.get(src);
-    if (!asset) {
-      asset = { model: loader.loadAsync(src).then(({ scene }) => scene), users: 0 };
-      assets.set(src, asset);
-    }
-    asset.users++;
-    return asset.model;
-  }
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const library = createLibrary();
+  const pictures = createPictures({ root, renderer, scene, library, signal, wake });
+  const marks = createMarks(root, canvas);
+  const dots = createDots(backdrop);
 
-  function release(src: string) {
-    const asset = assets.get(src);
-    if (!asset || --asset.users) return;
-    assets.delete(src);
-    void asset.model.then(dispose, () => {});
-  }
-
+  /** By "cpu:0" for the chosen parts, and "~cpu:0" for the drawings. */
   const placed = new Map<string, Placed>();
   const leaving = new Set<Placed>();
-  let build: Build = { parts: [], focus: null, ghostCase: true, complete: false, rack: null };
-  let pending = 0;
+  let build: Build = { parts: [], focus: null, complete: false, rack: null };
+  let pending = 0, notice = 0;
   let glass: T.Object3D[] = [];
-  let shell: T.Material[] = [];
-  let casters: T.Mesh[] = [];
   let lights: T.MeshStandardMaterial[] = [];
   let fans: T.Object3D[] = [];
-  let solid = 0, closed = 0, power = 0;
+  let closed = 0, power = 0;
   let flying = true, placedCamera = false;
   /* the visitor moved the camera: it stays there until the next step */
   let manual = false;
-  /* width hidden by the tray, in pixels: measured, and animated */
-  let covered = 0, shift = 0;
+  /* pixels hidden by the interface on each side, and the resulting move of the view, animated */
+  const covered = { left: 0, right: 0, top: 0, bottom: 0 };
+  const shift = new T.Vector2(), shiftGoal = new T.Vector2();
   /* distance that frames the whole PC */
   let whole = 0;
-  /* same width as in the CSS: the tray goes under the view instead of over it */
-  const small = matchMedia("(max-width: 940px)");
-  /* same width as in the CSS: the speed is written above the PC instead of beside it */
-  const tight = matchMedia("(max-width: 1360px)");
   const goal = { look: new T.Vector3(), at: new T.Spherical() };
+  /* the part carried by the visitor: pointer position, and how firmly its slot holds it */
+  let hand: { part: Placed; x: number; y: number; startX: number; startY: number; hold: number } | null = null;
+
+  const isReal = (part: Placed | undefined) => part?.look === "real";
+  const modelOf = (step: string) => (placed.get(`${step}:0`)?.model ?? placed.get(`~${step}:0`)?.model)?.scene;
 
   function index() {
-    glass = []; shell = []; casters = []; lights = []; fans = [];
-    for (const { step, model } of placed.values()) model?.traverse((node) => {
+    glass = []; lights = []; fans = [];
+    for (const { step, model, look, seat } of placed.values()) if (model && look === "real") seat.traverse((node) => {
       if (step === "case" && /glass/i.test(node.name)) glass.push(node);
       if ((step === "gpu" || (step === "case" && build.rack)) && /^Fan/.test(node.name) && !/^Fan/.test(node.parent?.name ?? "")) fans.push(node);
       if (!(node instanceof T.Mesh)) return;
-      if (step === "case" && !/glass|mesh|grille/i.test(node.name)) casters.push(node);
-      for (const material of [node.material].flat()) {
-        if (step === "case" && !/glass/i.test(node.name)) shell.push(material);
-        if (material.name === "Light" && material instanceof T.MeshStandardMaterial) lights.push(material);
-      }
+      for (const material of [node.material].flat()) if (material.name === "Light" && material instanceof T.MeshStandardMaterial) lights.push(material);
     });
-    for (const material of shell) { material.userData.opaque ??= !material.transparent; material.userData.opacity ??= material.opacity; }
     for (const panel of glass) panel.userData.x ??= panel.position.x;
     for (const material of lights) material.emissive.set(GLOW);
   }
 
+  /** The node that receives a part, and the group that moves with it. */
+  function socket(step: string, slot: number) {
+    const enclosure = modelOf("case"), name = `slot_${step}`, numbered = `${name}_${slot + 1}`;
+    const onCase = step === "motherboard" || MOUNTS[step].on === "case" || !!enclosure?.getObjectByName(numbered);
+    const host = onCase ? enclosure : modelOf("motherboard");
+    const node = host?.getObjectByName(numbered) ?? (slot === 0 ? host?.getObjectByName(name) : undefined);
+    return { host, node, parent: onCase ? world : board };
+  }
+
   /** Matrix that puts the plug of a model on a slot, in the axes of the model that holds the slot. */
-  function fit(host: T.Object3D | null | undefined, name: string, model: T.Object3D | null | undefined) {
-    const slot = host?.getObjectByName(name), plug = model?.getObjectByName("plug");
+  function fit(host: T.Object3D | undefined, slot: T.Object3D | undefined, model: T.Object3D | undefined) {
+    const plug = model?.getObjectByName("plug");
     if (!slot || !plug) return null;
     slot.updateMatrix();
     plug.updateMatrix();
     const toPlug = plug.matrix.clone().invert(), matrix = slot.matrix.clone();
-    const mark = host?.getObjectByName(`${name}_pin_1`), pin = model?.getObjectByName("plug_pin_1");
+    const mark = host?.getObjectByName(`${slot.name}_pin_1`), pin = model?.getObjectByName("plug_pin_1");
     if (mark && pin) {
       const to = mark.position.clone().applyMatrix4(slot.matrix.clone().invert());
       const from = pin.position.clone().applyMatrix4(toPlug);
@@ -228,101 +240,263 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   }
 
   function join() {
-    const enclosure = placed.get("case:0")?.model;
-    const motherboard = placed.get("motherboard:0")?.model;
-    const base = fit(enclosure, "slot_motherboard", motherboard);
-    if (base) base.decompose(board.position, board.quaternion, board.scale);
-    else {
-      board.position.copy(BOARD);
-      board.quaternion.copy(defaultBoardRotation);
-    }
+    const { host, node } = socket("motherboard", 0);
+    const base = fit(host, node, modelOf("motherboard")) ?? defaultBoard;
+    base.decompose(board.position, board.quaternion, board.scale);
+    world.updateMatrixWorld();
     for (const { step, slot, mount, holder, seat, model } of placed.values()) {
-      if (!model || step === "case" || step === "motherboard") continue;
-      const name = `slot_${step}`;
-      const numbered = `${name}_${slot + 1}`;
-      const onCase = mount.on === "case" || !!enclosure?.getObjectByName(numbered);
-      const host = onCase ? enclosure : motherboard;
-      const parent = onCase ? scene : board;
+      if (!model || step === "case") continue;
+      const { host, node, parent } = socket(step, slot);
       if (holder.parent !== parent) parent.add(holder);
-      const pose = fit(host, numbered, model) ?? (slot === 0 ? fit(host, name, model) : null);
-      const fallback = mount.at[slot];
-      seat.visible = !!pose || (!build.rack && !!fallback);
+      const pose = fit(host, node, model.scene) ?? (step === "motherboard" ? base : null);
+      const fallback = build.rack ? undefined : mount.at[slot];
       if (pose) pose.decompose(seat.position, seat.quaternion, seat.scale);
       else if (fallback) {
         seat.position.set(...fallback);
         seat.rotation.set(...(mount.rotate ?? [0, 0, 0]));
       }
+      seat.visible = !!pose || !!fallback;
+      seat.updateMatrix();
     }
   }
 
-  async function add(id: string, { step, name, src, slot }: Build["parts"][number], delay: number) {
-    const mount = MOUNTS[step];
-    const part: Placed = { step, slot, src, holder: new T.Group(), seat: new T.Group(), model: null, mount, progress: 0, delay, leaving: false };
+  const matrix = new T.Matrix4(), inverse = new T.Matrix4(), vector = new T.Vector3(), size = new T.Vector3();
+
+  /** The part in its slot. */
+  function rest({ holder, seat, model }: Placed, pose: Pose) {
+    matrix.multiplyMatrices(holder.parent!.matrixWorld, seat.matrix).decompose(pose.at, pose.turn, vector);
+    model!.box.getCenter(pose.at).applyMatrix4(matrix);
+    pose.scale = 1;
+  }
+
+  /** The part in front of its slot. */
+  function near(part: Placed, pose: Pose) {
+    rest(part, pose);
+    vector.set(...part.mount.from);
+    pose.at.add(part.mount.on === "board" ? vector.applyQuaternion(board.quaternion) : vector);
+  }
+
+  function gone(part: Placed, pose: Pose) {
+    near(part, pose);
+    pose.scale = 0.001;
+  }
+
+  /** A point of the screen, at a distance from the camera. */
+  function unproject(x: number, y: number, depth: number, to: T.Vector3) {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    to.set((x - left) / width * 2 - 1, 1 - (y - top) / height * 2, 0.5).unproject(camera).sub(camera.position);
+    const { elements } = camera.matrixWorld;
+    const ahead = -(to.x * elements[8] + to.y * elements[9] + to.z * elements[10]);
+    return to.multiplyScalar(depth / ahead).add(camera.position);
+  }
+  const pixelsPerMetre = (depth: number) => canvas.clientHeight / (2 * depth * halfLens);
+
+  /** The part on its shelf, close to the camera, so the PC never hides it. */
+  function shelved(part: Placed, pose: Pose) {
+    const picture = pictures.locate(part.src, pose.turn);
+    if (!picture) { gone(part, pose); return; }
+    const depth = 0.35 * controls.getDistance();
+    pose.turn.premultiply(camera.quaternion);
+    unproject(picture.x, picture.y, depth, pose.at);
+    pose.scale = picture.scale / pixelsPerMetre(depth);
+  }
+
+  /** Put the part in a pose, whatever its slot. */
+  function wear({ holder, seat, model, pose }: Placed) {
+    const { at, turn, scale } = pose;
+    model!.box.getCenter(vector).negate();
+    holder.matrix.makeTranslation(vector);
+    holder.matrix.premultiply(matrix.compose(at, turn, size.setScalar(scale)));
+    holder.matrix.premultiply(inverse.copy(holder.parent!.matrixWorld).invert()).multiply(inverse.copy(seat.matrix).invert());
+    holder.matrixWorldNeedsUpdate = true;
+  }
+
+  function send(part: Placed, legs: Leg[], wait = 0) {
+    copyPose(part.from, part.pose);
+    part.legs = legs;
+    part.clock = -wait;
+  }
+
+  const LAND: Leg[] = [{ to: near, time: 0.62, ease: easeInOut }, { to: rest, time: 0.24, ease: easeIn }];
+  const LEAVE: Leg[] = [{ to: near, time: 0.2, ease: easeInOut }, { to: shelved, time: 0.5, ease: easeInOut }];
+  const target = newPose();
+
+  /** Returns true while the part moves. */
+  function travel(part: Placed, dt: number) {
+    if (!part.legs.length) return false;
+    part.clock = calm.matches ? Infinity : part.clock + dt;
+    while (part.legs.length && part.clock > 0) {
+      const [{ to, time, ease }] = part.legs, k = Math.min(1, part.clock / time);
+      to(part, target);
+      const { from, pose } = part, e = ease(k);
+      pose.at.lerpVectors(from.at, target.at, e);
+      pose.turn.slerpQuaternions(from.turn, target.turn, e);
+      pose.scale = from.scale * (target.scale / from.scale) ** e;
+      if (k < 1) break;
+      part.clock -= time;
+      part.legs = part.legs.slice(1);
+      copyPose(part.from, pose);
+    }
+    if (part.legs.length) { if (part.clock > 0) wear(part); }
+    else { part.holder.matrix.identity(); part.holder.matrixWorldNeedsUpdate = true; }
+    return true;
+  }
+
+  /** The carried part follows the pointer. The closer to its slot, the more it takes its place. */
+  function carry(dt: number) {
+    if (!hand) return false;
+    const { part, x, y, startX, startY } = hand, { pose } = part;
+    near(part, target);
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    vector.copy(target.at).project(camera);
+    const slotX = left + (vector.x + 1) / 2 * width, slotY = top + (1 - vector.y) / 2 * height;
+    const way = 1 - Math.min(1, Math.hypot(x - slotX, y - slotY) / Math.max(120, Math.hypot(startX - slotX, startY - slotY)));
+    const k = T.MathUtils.smoothstep(way, 0.1, 0.85);
+    hand.hold = damp(hand.hold, way > 0.8 ? 1 : 0, 10, dt);
+
+    const slotDepth = vector.copy(target.at).sub(camera.position).dot(camera.getWorldDirection(size));
+    shelved(part, part.from);
+    const depth = T.MathUtils.lerp(0.35 * controls.getDistance(), slotDepth, k);
+    unproject(x, y, depth, part.from.at).lerp(target.at, hand.hold);
+    part.from.turn.slerp(target.turn, k);
+    /* keep the size it has on the shelf, then take its real one */
+    part.from.scale = (part.from.scale * depth / (0.35 * controls.getDistance())) ** (1 - k);
+    const speed = calm.matches ? 1 : 1 - Math.exp(-18 * dt);
+    pose.at.lerp(part.from.at, speed);
+    pose.turn.slerp(part.from.turn, speed);
+    pose.scale += (part.from.scale - pose.scale) * speed;
+    wear(part);
+    return true;
+  }
+
+  function newPart({ step, src, slot, look }: Omit<Placement, "name">): Placed {
+    const holder = new T.Group(), seat = new T.Group();
+    holder.matrixAutoUpdate = false;
+    holder.visible = false;
+    world.add(holder.add(seat));
+    return {
+      step, src, slot, look, mount: MOUNTS[step], holder, seat, model: null, sketch: null,
+      legs: [], from: newPose(), pose: newPose(), clock: 0,
+    };
+  }
+
+  function furnish(part: Placed, model: Model) {
+    part.model = model;
+    if (part.look === "real") part.seat.add(model.scene.clone());
+    else {
+      part.sketch = createSketch(model);
+      part.sketch.style(penOf(part));
+      part.seat.add(part.sketch.group);
+    }
+  }
+  function penOf({ look, step }: Placed) {
+    if (look === "misfit") return look;
+    if (step === build.focus) return "focus";
+    return build.parts.some((part) => part.step === step && part.look === "real") ? "glass" : "plan";
+  }
+
+  /** Say that something is loading, unless it only takes a moment. */
+  function count(change: number) {
+    pending += change;
+    clearTimeout(notice);
+    notice = window.setTimeout(() => { if (!signal.aborted) onLoading(pending > 0); }, pending ? 400 : 0);
+  }
+
+  async function add(id: string, { name, ...placement }: Placement, wait: number) {
+    const part = newPart(placement);
     placed.set(id, part);
-    pending++;
-    onLoading(true);
+    count(1);
     try {
-      const asset = await acquire(src);
-      if (signal.aborted || placed.get(id) !== part) { release(src); return; }
-      const model = asset.clone();
-      model.traverse((node) => {
-        if (!(node instanceof T.Mesh)) return;
-        /* the glass must let the key light in */
-        node.castShadow = !/glass|mesh|grille/i.test(node.name);
-        node.receiveShadow = true;
-      });
-      part.seat.add(model);
-      part.holder.add(part.seat);
-      part.model = model;
-      (mount.on === "board" ? board : scene).add(part.holder);
+      const model = await library.acquire(part.src);
+      if (signal.aborted || placed.get(id) !== part) { library.release(part.src); return; }
+      furnish(part, model);
       join();
+      if (isReal(part)) {
+        /* from the shelf if it is there, else in front of its slot */
+        camera.updateMatrixWorld();
+        shelved(part, part.pose);
+        send(part, LAND, wait);
+      }
       index();
     } catch (error) {
-      release(src);
+      library.release(part.src);
       if (signal.aborted || placed.get(id) !== part) return;
       console.error("Configurator:", error);
-      if (placed.get(id) === part) placed.delete(id);
-      onPartError(name);
+      placed.delete(id);
+      part.holder.removeFromParent();
+      if (isReal(part)) onPartError(name);
     } finally {
-      pending--;
-      if (!signal.aborted) { onLoading(pending > 0); wake(); }
+      count(-1);
+      wake();
     }
+  }
+
+  function discard(part: Placed) {
+    leaving.delete(part);
+    part.holder.removeFromParent();
+    part.sketch?.dispose();
+    if (part.model) library.release(part.src);
   }
 
   function remove(id: string) {
     const part = placed.get(id);
     if (!part) return;
     placed.delete(id);
-    part.leaving = true;
-    if (part.model) leaving.add(part);
+    if (!part.model) { part.holder.removeFromParent(); return; }
+    leaving.add(part);
+    if (part.sketch) return;
     index();
+    /* it has not left the shelf yet, or it made room for another one */
+    if (!part.holder.visible) { discard(part); return; }
+    if (!part.legs.length) rest(part, part.pose);
+    send(part, LEAVE);
   }
 
   function aim() {
     const views = build.rack ? RACK_VIEWS[build.rack] : VIEWS;
-    const view = views[build.complete && tight.matches ? "complete" : build.focus ?? ""] ?? views.overview;
+    const view = views[build.focus ?? ""] ?? views.overview;
+    /* moving the camera sideways must not lose the PC */
     controls.cursor.set(0, views.overview.look[1], 0);
     controls.maxTargetRadius = build.rack ? 0.5 : 0.4;
-    const half = T.MathUtils.degToRad(camera.fov / 2);
-    const free = (canvas.clientWidth - covered) / canvas.clientHeight;
-    const narrow = Math.atan(Math.tan(half) * Math.min(1, free));
-    whole = views.overview.radius / Math.sin(narrow);
+    const { clientWidth: width, clientHeight: height } = canvas, { left, right, top, bottom } = covered;
+    const distance = ({ radius, wide = 1 }: typeof view) => {
+      const free = Math.max(0.2, Math.min((width - left - right) / wide, height - top - bottom) / height);
+      return radius / Math.sin(Math.atan(halfLens * free));
+    };
+    shiftGoal.set((left - right) / 2, (top - bottom) / 2);
+    whole = distance(views.overview);
     controls.maxDistance = 1.5 * whole;
     goal.look.set(...view.look);
-    goal.at.setFromVector3(new T.Vector3(...view.from)).radius = view.radius / Math.sin(narrow);
+    goal.at.setFromVector3(vector.set(...view.from)).radius = distance(view);
     if (!manual) flying = true;
   }
 
   function update(next: Build) {
     const refocus = next.focus !== build.focus || next.complete !== build.complete || next.rack !== build.rack;
     build = next;
-    const idOf = ({ step, slot }: Build["parts"][number]) => `${step}:${slot}`;
-    for (const [id, part] of [...placed]) if (!next.parts.some((q) => idOf(q) === id && q.src === part.src)) remove(id);
+    const wanted = new Map(next.parts.filter(({ step }) => MOUNTS[step])
+      .map((part) => [`${part.look === "real" ? "" : "~"}${part.step}:${part.slot}`, part]));
+    for (const [id, part] of [...placed]) if (part !== hand?.part && wanted.get(id)?.src !== part.src) remove(id);
     let order = 0;
-    for (const part of next.parts) {
-      if (MOUNTS[part.step] && !placed.has(idOf(part))) void add(idOf(part), part, order++ * Math.min(0.22, 1.5 / next.parts.length));
+    for (const [id, part] of wanted) {
+      const present = placed.get(id);
+      if (present) present.look = part.look;
+      else if (part.look === "real" && hand?.part.src === part.src) {
+        /* the carried part is the first of its kind to go in */
+        const { part: carried } = hand;
+        hand = null;
+        carried.slot = part.slot;
+        placed.delete("hand");
+        placed.set(id, carried);
+        send(carried, LAND);
+        index();
+      } else void add(id, part, part.look === "real" ? Math.min(0.12, 1.5 / wanted.size) * order++ : 0);
     }
+    for (const part of placed.values()) part.sketch?.style(penOf(part));
     join();
+    pictures.sync();
+    marks.sync();
+    observe();
     if (refocus) { manual = false; aim(); }
     wake();
   }
@@ -331,9 +505,9 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
   function fly(dt: number) {
     current.setFromVector3(offset.copy(camera.position).sub(controls.target));
     const { at, look } = goal;
-    const turn = Math.atan2(Math.sin(at.theta - current.theta), Math.cos(at.theta - current.theta));
-    const k = placedCamera ? 1 - Math.exp(-3.4 * dt) : 1;
-    if (!placedCamera) shift = covered;
+    const turn = arc(at.theta - current.theta);
+    const k = placedCamera && !calm.matches ? 1 - Math.exp(-3.4 * dt) : 1;
+    if (!placedCamera) shift.copy(shiftGoal);
     placedCamera = true;
     current.theta += turn * k;
     current.phi += (at.phi - current.phi) * k;
@@ -343,51 +517,63 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     if (Math.abs(turn) < 0.002 && Math.abs(at.radius - current.radius) < 0.002 && controls.target.distanceTo(look) < 0.001) flying = false;
   }
 
-  function slide(part: Placed, dt: number) {
-    if (!part.model) return false;
-    if (part.delay > 0) { part.delay -= dt; part.holder.visible = false; return true; }
-    part.progress = T.MathUtils.clamp(part.progress + (part.leaving ? -dt / 0.35 : dt / 1), 0, 1);
-    const ease = 1 - (1 - part.progress) ** 3, still = part.mount.from.every((v) => v === 0);
-    part.holder.visible = part.progress > 0;
-    part.holder.position.set(...part.mount.from).multiplyScalar(1 - ease);
-    if (!still) part.holder.scale.setScalar(Math.max(0.001, T.MathUtils.smoothstep(part.progress, 0, 0.3)));
-    return part.leaving ? part.progress > 0 : part.progress < 1;
-  }
-
-  let frame = 0, last = 0, visible = false;
-  function loop(now: number) {
-    frame = 0;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
-    last = now;
+  /** Draws the PC. */
+  function draw(dt: number) {
     let moving = false;
 
-    for (const part of placed.values()) moving = slide(part, dt) || moving;
-    for (const part of leaving) {
-      if (slide(part, dt)) moving = true;
-      else { part.holder.removeFromParent(); release(part.src); leaving.delete(part); }
-    }
+    if (flying) { fly(dt); moving = true; }
+    shift.lerp(shiftGoal, calm.matches ? 1 : 1 - Math.exp(-4 * dt));
+    if (shift.distanceTo(shiftGoal) > 0.5) moving = true;
+    const { clientWidth: width, clientHeight: height } = canvas;
+    camera.setViewOffset(width, height, -shift.x, -shift.y, width, height);
+    if (controls.update()) moving = true;
+    camera.updateMatrixWorld();
 
-    /* the case turns see-through to show the power supply behind its cover */
-    const solidGoal = build.ghostCase || (!build.rack && build.focus === "psu") ? 0 : 1;
-    const settled = pending === 0 && !moving;
-    const closedGoal = build.complete && (settled || closed > 0) ? 1 : 0;
+    let shadows = false;
+    for (const part of [...placed.values(), ...leaving]) {
+      if (part === hand?.part || !part.legs.length) continue;
+      travel(part, dt);
+      shadows = true;
+      if (part.legs.length) continue;
+      if (leaving.has(part)) discard(part);
+      else if (!calm.matches) marks.land(part.step);
+    }
+    if (carry(dt)) shadows = true;
+
+    const parts = [...placed.values()];
+    const hidden = new Set<string>();
+    for (const { sketch, step, seat } of parts) {
+      if (!sketch) continue;
+      if (sketch.grow(calm.matches ? 1 : dt, camera)) moving = true;
+      /* Clear the whole set of slots before a preview starts. The see-through case can wait for its outline. */
+      if (seat.visible && (step === build.focus || sketch.finished)) hidden.add(step);
+    }
+    const fading: Placed[] = [];
+    for (const part of leaving) {
+      if (!part.sketch) continue;
+      if (hidden.has(part.step)) { discard(part); continue; }
+      /* Only keep the guide for the part actually being installed. */
+      if (parts.some((other) => isReal(other) && other.step === part.step && other.src === part.src && other.legs.length)) continue;
+      if (!part.sketch.fade(calm.matches ? 1 : dt)) discard(part);
+      else if (part.seat.visible) fading.push(part);
+      moving = true;
+    }
+    for (const part of parts) {
+      if (!part.model || part === hand?.part) continue;
+      /* On hover exit, wait for the last lines to fade before restoring the selection. */
+      const restoring = !part.holder.visible && fading.some((other) => other.step === part.step && other.src !== part.src);
+      const waiting = part.legs.length && part.clock <= 0;
+      const shown = part.seat.visible && !waiting && !(isReal(part) && (hidden.has(part.step) || restoring));
+      if (part.holder.visible !== shown) { part.holder.visible = shown; shadows = true; }
+    }
+    /* a drawing has no shadow */
+    floor.visible = !!placed.get("case:0")?.holder.visible;
+
+    const closedGoal = build.complete && ((pending === 0 && !shadows) || closed > 0) ? 1 : 0;
     const powerGoal = build.complete && closed > 0.97 ? 1 : 0;
-    solid = damp(solid, solidGoal, 6, dt);
     closed = damp(closed, closedGoal, 4, dt);
     power = damp(power, powerGoal, 2.5, dt);
-    for (const [value, target] of [[solid, solidGoal], [closed, closedGoal], [power, powerGoal]]) {
-      if (Math.abs(value - target) > 0.002) moving = true;
-    }
-
-    const opaque = solid > 0.98;
-    for (const material of shell) {
-      if (material.userData.opaque) {
-        if (material.transparent === opaque) { material.transparent = !opaque; material.needsUpdate = true; }
-        material.depthWrite = opaque;
-      }
-      material.opacity = material.userData.opacity * (opaque ? 1 : T.MathUtils.lerp(GHOST, 1, solid));
-    }
-    for (const mesh of casters) mesh.castShadow = solid > 0.5;
+    for (const [value, target] of [[closed, closedGoal], [power, powerGoal]]) if (Math.abs(value - target) > 0.002) moving = true;
     for (const panel of glass) { panel.visible = closed > 0.01; panel.position.x = panel.userData.x - 0.3 * (1 - closed); }
     lamp.intensity = power * 1.7;
     key.intensity = 3 - power * 1.5;
@@ -395,22 +581,146 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     for (const material of lights) material.emissiveIntensity = power * 5;
     if (power > 0.01) for (const fan of fans) { fan.rotateZ(-power * dt * 9); moving = true; }
 
-    if (flying) { fly(dt); moving = true; }
-    shift = damp(shift, covered, 4, dt);
-    if (Math.abs(shift - covered) > 0.5) moving = true;
-    const { clientWidth: width, clientHeight: height } = canvas;
-    camera.setViewOffset(width, height, -shift / 2, 0, width, height);
-    if (controls.update()) moving = true;
+    world.visible = false;
+    if (pictures.draw(dt, calm.matches)) moving = true;
+    world.visible = true;
+    renderer.shadowMap.needsUpdate = shadows || stale;
+    stale = false;
     renderer.render(scene, camera);
-    if (moving) wake();
+    marks.place({ camera, focus: build.focus, covered, locate });
+    if (moving || shadows) wake();
   }
-  function wake() {
+
+  /* where the camera was, and what the dots make of it */
+  const seen = new T.Spherical(), slide = new T.Vector2();
+  let depth = 1;
+  function drift(dt: number) {
+    current.setFromVector3(offset.copy(camera.position).sub(controls.target));
+    slide.x += FOLLOW * arc(current.theta - seen.theta) - (calm.matches ? 0 : DRIFT * dt);
+    slide.y += FOLLOW * (current.phi - seen.phi);
+    seen.copy(current);
+    /* they are much further than the PC, so going into it barely brings them closer */
+    depth = damp(depth, current.radius / whole, calm.matches ? Infinity : 6, dt);
+    dots?.draw(slide, 13 / (12 + depth), power);
+  }
+
+  let frame = 0, last = 0, visible = false;
+  /* the PC is only drawn again when something changed: the dots are much lighter */
+  let changed = true;
+  function loop(now: number) {
+    frame = 0;
+    if (!changed && now - last < 30) { next(); return; }
+    const dt = T.MathUtils.clamp((now - last) / 1000, 0.001, 0.05);
+    last = now;
+    if (changed) { changed = false; draw(dt); }
+    drift(dt);
+    if (dots && !calm.matches) next();
+  }
+  function next() {
     if (!frame && visible && !signal.aborted) frame = requestAnimationFrame(loop);
+  }
+  /* the shadows were computed before something changed */
+  let stale = true;
+  function wake() {
+    changed = true;
+    next();
+  }
+
+  /** World position of a mark: a part, or one of its slots. */
+  function locate(at: string, to: T.Vector3) {
+    const [step, slot] = at.split(":");
+    if (!MOUNTS[step]) return false;
+    if (slot) {
+      const { node, parent } = socket(step, Number(slot));
+      if (!node) return false;
+      to.copy(node.position).applyMatrix4(parent.matrixWorld);
+      return true;
+    }
+    for (const part of placed.values()) {
+      if (part.step !== step || !part.model || !part.seat.visible || part === hand?.part) continue;
+      const { box } = part.model, [x, y, z] = part.mount.mark ?? [0, 0, 0];
+      box.getCenter(to).add(box.getSize(size).multiply(vector.set(x, y, z)));
+      to.applyMatrix4(matrix.multiplyMatrices(part.holder.parent!.matrixWorld, part.seat.matrix));
+      return true;
+    }
+    return false;
   }
 
   /* a drag takes over from the automatic camera */
   controls.addEventListener("start", () => { flying = false; manual = true; wake(); });
   controls.addEventListener("change", wake);
+
+  const ray = new T.Raycaster(), mouse = new T.Vector2();
+  function partAt({ clientX, clientY }: PointerEvent | MouseEvent) {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    ray.setFromCamera(mouse.set((clientX - left) / width * 2 - 1, 1 - (clientY - top) / height * 2), camera);
+    const steps = new Map<T.Object3D, string>();
+    for (const { holder, model, step } of placed.values()) if (holder.visible && model) steps.set(holder, step);
+    for (const { object } of ray.intersectObjects([...steps.keys()])) {
+      for (let node: T.Object3D | null = object; node?.visible && !glass.includes(node); node = node.parent) {
+        const step = steps.get(node);
+        if (step) return step;
+      }
+    }
+    return null;
+  }
+  /* the case is all around: only the parts inside answer to a click */
+  let pressed = { x: 0, y: 0 };
+  canvas.addEventListener("pointerdown", ({ clientX: x, clientY: y }) => { pressed = { x, y }; }, { signal });
+  canvas.addEventListener("click", (event) => {
+    if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 6) return;
+    const step = partAt(event);
+    if (step && step !== "case") onPick(step);
+  }, { signal });
+  let looking = 0;
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" || event.buttons || looking) return;
+    looking = requestAnimationFrame(() => {
+      looking = 0;
+      const step = partAt(event), other = step !== "case" && step !== build.focus ? step : null;
+      canvas.style.cursor = other ? "pointer" : "";
+      marks.point(other);
+    });
+  }, { signal });
+  canvas.addEventListener("pointerleave", () => marks.point(null), { signal });
+
+  watchHand(root, signal, {
+    lift(card, startX, startY) {
+      const { model: src = "", step = "" } = card.querySelector<HTMLCanvasElement>("canvas[data-model]")?.dataset ?? {};
+      if (!MOUNTS[step] || hand || card.matches(":has(:checked)")) return false;
+      const part = newPart({ step, src, slot: 0, look: "real" });
+      hand = { part, x: startX, y: startY, startX, startY, hold: 0 };
+      void library.acquire(src).then((model) => {
+        if (signal.aborted || hand?.part !== part) { library.release(src); return; }
+        furnish(part, model);
+        placed.set("hand", part);
+        join();
+        shelved(part, part.pose);
+        part.holder.visible = true;
+        wake();
+      }, () => { library.release(src); });
+      onCarry(card.dataset.part!);
+      return true;
+    },
+    move(x, y) {
+      if (!hand) return;
+      Object.assign(hand, { x, y });
+      wake();
+    },
+    drop(card, x, y, inside) {
+      if (!hand) return;
+      const { part } = hand;
+      const shelf = card.closest("[data-covers]")?.getBoundingClientRect().top ?? innerHeight;
+      if (part.model && inside && y < shelf && onDrop(card.dataset.part!)) return;
+      hand = null;
+      placed.delete("hand");
+      onCarry(null);
+      if (!part.model) { part.holder.removeFromParent(); return; }
+      leaving.add(part);
+      send(part, LEAVE.slice(1));
+      wake();
+    },
+  });
 
   /*
    * The view fills the screen, so the wheel must not trap the page: a page scroll that reaches the view keeps
@@ -428,36 +738,59 @@ export function createBuildScene({ canvas, tray, signal, onLoading, onPartError 
     if (event.target === canvas && !zooming && !event.ctrlKey) event.stopPropagation();
   }, { capture: true, passive: true, signal });
 
+  /** The CSS says which side an element hides, with `--covers`: it changes with the width of the screen. */
   function measure() {
-    covered = small.matches ? 0 : tray.offsetWidth;
+    const { clientWidth: width, clientHeight: height } = canvas;
+    Object.assign(covered, { left: 0, right: 0, top: 0, bottom: 0 });
+    for (const item of root.querySelectorAll<HTMLElement>("[data-covers]")) {
+      const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = item;
+      if (!w || !h) continue;
+      const side = getComputedStyle(item).getPropertyValue("--covers").trim();
+      if (side === "left") covered.left = Math.max(covered.left, x + w);
+      if (side === "right") covered.right = Math.max(covered.right, width - x);
+      if (side === "top") covered.top = Math.max(covered.top, y + h);
+      if (side === "bottom") covered.bottom = Math.max(covered.bottom, height - y);
+    }
   }
   const resize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    const ratio = Math.min(devicePixelRatio, 2), resized = canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio);
+    if (resized) {
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(width, height, false);
+      dots?.resize(width, height, ratio);
+      camera.aspect = width / height;
+      pictures.refresh();
+    }
     measure();
+    marks.sync();
     aim();
+    /* a new size clears the canvas: draw before the browser shows it */
     wake();
+    if (resized && visible) { cancelAnimationFrame(frame); loop(performance.now()); }
   });
-  resize.observe(canvas);
-  resize.observe(tray);
-  /* no rendering while the section is off screen */
-  const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); });
+  let observed: Element[] = [];
+  function observe() {
+    const items = [canvas, ...root.querySelectorAll("[data-covers], [data-note]")];
+    for (const item of observed) if (!items.includes(item)) resize.unobserve(item);
+    for (const item of items) if (!observed.includes(item)) resize.observe(item);
+    observed = items;
+  }
+  observe();
+  /* no rendering while the section is off screen, even when its edge touches the screen, as under the hero */
+  const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); }, { rootMargin: "-1px" });
   visibility.observe(canvas);
 
   signal.addEventListener("abort", () => {
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(looking);
+    clearTimeout(notice);
     resize.disconnect();
     visibility.disconnect();
     controls.dispose();
-    for (const part of [...leaving, ...placed.values()]) {
-      part.holder.removeFromParent();
-      if (part.model) release(part.src);
-    }
-    dispose(scene);
+    for (const part of [...leaving, ...placed.values()]) discard(part);
+    dispose(world);
     key.dispose();
     environment.dispose();
     renderer.dispose();
