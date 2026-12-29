@@ -137,6 +137,7 @@ Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui
 - L'accueil et le configurateur sont en anglais, les pages `/components` en français. Réponds à l'utilisateur en français, simplement.
 - Styles : modules CSS pour les blocs et le configurateur.
 - Commentaires en anglais, seulement pour une unité, une source ou une raison que le code ne montre pas.
+- Ne coupe et ne réduis aucune animation selon le réglage « Réduire les animations » du système : pas de `prefers-reduced-motion`, ni en CSS ni en JavaScript.
 - Vérifie un changement visuel dans le navigateur, sur ordinateur et sur mobile.
 - Commit, push et pull request seulement si l'utilisateur le demande. Suis alors `.agents/skills/push/SKILL.md` : messages au format `feat(configurator): …`, pull requests vers `develop`.
 
