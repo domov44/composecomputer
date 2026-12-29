@@ -16,7 +16,7 @@ Avant de modéliser, télécharge la référence du même type et regarde-la sou
 | `motherboard` | [Gigabyte B650M D3HP AX](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gigabyte-b650m-d3hp-ax-all-slots.glb) (micro-ATX) | 14 000 |
 | `motherboard` de serveur | [Dell C4130](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/dell-poweredge-c4130-motherboard-anchors.glb) (2 processeurs, 16 barrettes), [ASRock Rack ROMED8-2T](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/asrock-rack-romed8-2t-anchors.glb) (ATX, 7 ports PCIe) | 18 000 à 25 000 |
 | `cpu` | [Ryzen 7 9800X3D](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/amd-ryzen-7-9800x3d-anchors.glb) | 12 000 |
-| `gpu` | [RTX 5090 FE](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/RTX-5090-FE-v2-anchors.glb) | 27 000 |
+| `gpu` | [RTX 5090 FE](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/RTX-5090-FE-v2-anchors.glb), [MSI GTX 1080 Ti GAMING X TRIO](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/msi-geforce-gtx-1080-ti-gaming-x-trio-anchors.glb) (capot à 3 ventilateurs) | 21 000 à 27 000 |
 | `ram` | [Trident Z5](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gskill-trident-z5-ddr5-8000-cl36-cartoon-anchors.glb), [Trident Z5 Neo](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gskill-trident-z5-neo-ddr5-6000-cl30-1x16gb-anchors.glb) | 800, plus une texture |
 | `case` | [Corsair 4000D](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/corsair-4000d-airflow-cartoon-3fans-anchors.glb) | 6 000 |
 | `case` rack | [Dell PowerEdge C4130](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/dell-poweredge-c4130-anchors.glb) (1U), [SilverStone RM44](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/silverstone-rm44-anchors.glb) (4U) | 12 000 |
@@ -98,6 +98,22 @@ Sur une carte mère à plusieurs processeurs :
 Quand un rack tient lui-même les cartes graphiques, numérote ses `slot_gpu_…` d'un côté à l'autre.
 
 Le script applique les rotations d'une tour. Sur un serveur, donne-les toi-même après `@`, en quaternion : `slot_gpu_1=107,38.7,370@0.5,0.5,-0.5,0.5`. `check` ne les contrôle pas : vérifie-les avec `join` et un rendu.
+
+### Carte graphique
+
+Ces cotes, en mm depuis le `plug`, sont celles des cartes du site. Elles tombent juste dans les boîtiers :
+
+- **Équerre** : tôle de x = -61 à -60, patte du haut pliée jusqu'à x = -72, languettes du bas jusqu'à y = -19,7. Les emplacements suivants sont tous les 20,32 mm vers +Z.
+- **Contacts PCIe** : x = -11,5 à +72,8, bas du connecteur à y = -6,2.
+- **Carrosserie** : elle commence à x = -59 et reste au-dessus de y = 7,8, sinon elle entre dans la carte mère. La longueur officielle se compte depuis l'équerre, la hauteur depuis le bas du connecteur.
+- **Ventilateur au dos** (cartes Founders Edition) : tourne son nœud `Fan` de 180° autour de Y, pour que son axe Z sorte de la carte.
+
+Une fois la carte dans une tour, on voit surtout sa tranche du haut et son dos. Regarde ces points sur les rendus, ils sont souvent à reprendre :
+
+- **Fond visible à travers la carte** : les ailettes doivent toucher le cadre, avec une paroi sombre derrière elles, derrière les prises et derrière les grilles de l'équerre.
+- **Pales** trop fines, pointues ou trop courbes : relève leur largeur au moyeu, au milieu et au bout sur une photo de face.
+- **Ailettes** en code-barres : garde peu de contraste entre elles et le fond.
+- **Textes de la tranche** : trait régulier, assez gras pour rester lisible de loin.
 
 ### Sens du processeur
 
