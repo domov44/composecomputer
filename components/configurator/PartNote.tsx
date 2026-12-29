@@ -7,9 +7,11 @@ import styles from "./Configurator.module.css";
 const ISSUE_LABELS: Record<Issue["level"], string> = { blocking: "Does not fit.", warning: "Good to know.", unknown: "" };
 
 /** What to know about a part, tied to it by a line: the one in the PC, or the one being tried. */
-export default function PartNote({ shown: { option, price, found, checked, impossible }, quantity, next, onNext, onRemove }: {
+export default function PartNote({ shown: { option, price, found, checked, impossible }, quantity, passing, next, onNext, onRemove }: {
   shown: Option;
   quantity: ReactNode;
+  /** The next step is about to open by itself. */
+  passing: boolean;
   /** Label of the button that goes on, when the build can. */
   next: string | null;
   onNext: () => void;
@@ -33,7 +35,7 @@ export default function PartNote({ shown: { option, price, found, checked, impos
         </div>
       )}
       {checked && quantity}
-      {checked && (
+      {checked && !passing && (
         <div className={styles.actions}>
           {next && <button type="button" className={styles.primary} onClick={onNext}>{next}</button>}
           <Link href={`/components/${option.slug}`}>Details</Link>
