@@ -1,0 +1,4 @@
+interface:
+  display_name: "Push et pull request"
+  short_description: "Commits, push et pull request vers develop"
+  default_prompt: "Utilise $push pour envoyer ce travail et ouvrir une pull request vers develop."

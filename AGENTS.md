@@ -138,7 +138,7 @@ Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui
 - Styles : modules CSS pour les blocs et le configurateur.
 - Commentaires en anglais, seulement pour une unité, une source ou une raison que le code ne montre pas.
 - Vérifie un changement visuel dans le navigateur, sur ordinateur et sur mobile.
-- Commit et push seulement si l'utilisateur le demande. Messages au format `feat(configurator): …`. Les pull requests visent `develop`.
+- Commit, push et pull request seulement si l'utilisateur le demande. Suis alors `.agents/skills/push/SKILL.md` : messages au format `feat(configurator): …`, pull requests vers `develop`.
 
 ---
 
