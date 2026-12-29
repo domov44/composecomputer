@@ -166,14 +166,14 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
     },
     refresh() { for (const picture of pictures.values()) picture.stale = true; },
     /** Returns true if something was drawn, so the scene must be too. */
-    draw(dt: number, calm: boolean) {
+    draw(dt: number) {
       let drawn = false;
       for (const picture of pictures.values()) {
         if (!picture.model) continue;
         const away = picture.goal - picture.yaw;
         if (!picture.stale && !away) continue;
         if ((picture.wait -= dt) > 0) { drawn = true; continue; }
-        picture.yaw = calm || Math.abs(away) < 0.002 ? picture.goal : picture.goal - away * Math.exp(-7 * dt);
+        picture.yaw = Math.abs(away) < 0.002 ? picture.goal : picture.goal - away * Math.exp(-7 * dt);
         if (!drawn) {
           studio.visible = true;
           scene.matrixWorldAutoUpdate = false;

@@ -171,7 +171,6 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
   /* vertical swipes still scroll the page */
   canvas.style.touchAction = "pan-y";
 
-  const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const library = createLibrary();
   const pictures = createPictures({ root, renderer, scene, library, signal, wake });
   const marks = createMarks(root, canvas);
@@ -324,7 +323,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
   /** Returns true while the part moves. */
   function travel(part: Placed, dt: number) {
     if (!part.legs.length) return false;
-    part.clock = calm.matches ? Infinity : part.clock + dt;
+    part.clock += dt;
     while (part.legs.length && part.clock > 0) {
       const [{ to, time, ease }] = part.legs, k = Math.min(1, part.clock / time);
       to(part, target);
@@ -361,7 +360,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
     part.from.turn.slerp(target.turn, k);
     /* keep the size it has on the shelf, then take its real one */
     part.from.scale = (part.from.scale * depth / (0.35 * controls.getDistance())) ** (1 - k);
-    const speed = calm.matches ? 1 : 1 - Math.exp(-18 * dt);
+    const speed = 1 - Math.exp(-18 * dt);
     pose.at.lerp(part.from.at, speed);
     pose.turn.slerp(part.from.turn, speed);
     pose.scale += (part.from.scale - pose.scale) * speed;
@@ -506,7 +505,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
     current.setFromVector3(offset.copy(camera.position).sub(controls.target));
     const { at, look } = goal;
     const turn = arc(at.theta - current.theta);
-    const k = placedCamera && !calm.matches ? 1 - Math.exp(-3.4 * dt) : 1;
+    const k = placedCamera ? 1 - Math.exp(-3.4 * dt) : 1;
     if (!placedCamera) shift.copy(shiftGoal);
     placedCamera = true;
     current.theta += turn * k;
@@ -522,7 +521,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
     let moving = false;
 
     if (flying) { fly(dt); moving = true; }
-    shift.lerp(shiftGoal, calm.matches ? 1 : 1 - Math.exp(-4 * dt));
+    shift.lerp(shiftGoal, 1 - Math.exp(-4 * dt));
     if (shift.distanceTo(shiftGoal) > 0.5) moving = true;
     const { clientWidth: width, clientHeight: height } = canvas;
     camera.setViewOffset(width, height, -shift.x, -shift.y, width, height);
@@ -536,7 +535,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
       shadows = true;
       if (part.legs.length) continue;
       if (leaving.has(part)) discard(part);
-      else if (!calm.matches) marks.land(part.step);
+      else marks.land(part.step);
     }
     if (carry(dt)) shadows = true;
 
@@ -544,7 +543,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
     const hidden = new Set<string>();
     for (const { sketch, step, seat } of parts) {
       if (!sketch) continue;
-      if (sketch.grow(calm.matches ? 1 : dt, camera)) moving = true;
+      if (sketch.grow(dt, camera)) moving = true;
       /* Clear the whole set of slots before a preview starts. The see-through case can wait for its outline. */
       if (seat.visible && (step === build.focus || sketch.finished)) hidden.add(step);
     }
@@ -554,7 +553,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
       if (hidden.has(part.step)) { discard(part); continue; }
       /* Only keep the guide for the part actually being installed. */
       if (parts.some((other) => isReal(other) && other.step === part.step && other.src === part.src && other.legs.length)) continue;
-      if (!part.sketch.fade(calm.matches ? 1 : dt)) discard(part);
+      if (!part.sketch.fade(dt)) discard(part);
       else if (part.seat.visible) fading.push(part);
       moving = true;
     }
@@ -582,7 +581,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
     if (power > 0.01) for (const fan of fans) { fan.rotateZ(-power * dt * 9); moving = true; }
 
     world.visible = false;
-    if (pictures.draw(dt, calm.matches)) moving = true;
+    if (pictures.draw(dt)) moving = true;
     world.visible = true;
     renderer.shadowMap.needsUpdate = shadows || stale;
     stale = false;
@@ -596,11 +595,11 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
   let depth = 1;
   function drift(dt: number) {
     current.setFromVector3(offset.copy(camera.position).sub(controls.target));
-    slide.x += FOLLOW * arc(current.theta - seen.theta) - (calm.matches ? 0 : DRIFT * dt);
+    slide.x += FOLLOW * arc(current.theta - seen.theta) - DRIFT * dt;
     slide.y += FOLLOW * (current.phi - seen.phi);
     seen.copy(current);
     /* they are much further than the PC, so going into it barely brings them closer */
-    depth = damp(depth, current.radius / whole, calm.matches ? Infinity : 6, dt);
+    depth = damp(depth, current.radius / whole, 6, dt);
     dots?.draw(slide, 13 / (12 + depth), power);
   }
 
@@ -614,7 +613,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
     last = now;
     if (changed) { changed = false; draw(dt); }
     drift(dt);
-    if (dots && !calm.matches) next();
+    if (dots) next();
   }
   function next() {
     if (!frame && visible && !signal.aborted) frame = requestAnimationFrame(loop);
