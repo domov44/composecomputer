@@ -192,8 +192,10 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
               model, with 60% of the bandwidth reached in practice. It is an estimate for one user, not a benchmark.
             </p>
             <p>
-              The graphics card sets the speed in VRAM. In RAM, it is the slower of the processor and the sticks, and one
-              stick halves the bandwidth of a dual channel processor.
+              The graphics card sets the speed in VRAM. In RAM, it is the slower of the processor and the sticks. The
+              processor reads several sticks at once, such as 2 in a desktop PC and 8 in a server, so missing sticks slow it
+              down. Four sticks in a desktop PC also run slower: the official speed of the processor is counted, when it is
+              known.
               {counts.gpu === 1 && " The motherboard does not change this speed."}
             </p>
             <p>

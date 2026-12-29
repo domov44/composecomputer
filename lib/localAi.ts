@@ -109,11 +109,11 @@ export function contextsOf({ maxContext }: Model) {
 
 /**
  * RAM bandwidth in GB/s. One stick uses one channel, and a channel runs at the slower of the processor and the stick:
- * a DDR5 channel moves 8 bytes per transfer.
+ * a DDR5 channel moves 8 bytes per transfer. With more sticks than channels, the processor may run them all slower.
  */
-export function ramBandwidth(cpu: { total: number; channels: number }, sticks: number, speed: number | null) {
-  const channel = cpu.total / cpu.channels;
-  return Math.min(channel, speed ? (speed * 8) / 1000 : channel) * Math.min(sticks, cpu.channels);
+export function ramBandwidth(cpu: { total: number; channels: number; twoPerChannel: number | null }, sticks: number, speed: number | null) {
+  const limits = [speed, sticks > cpu.channels ? cpu.twoPerChannel : null].flatMap((mts) => (mts ? (mts * 8) / 1000 : []));
+  return Math.min(cpu.total / cpu.channels, ...limits) * Math.min(sticks, cpu.channels);
 }
 
 /** vram: graphics card only. split: the card first, the rest in RAM. ram: processor only. */

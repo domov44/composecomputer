@@ -126,6 +126,8 @@ Plusieurs cartes graphiques n'accélèrent un modèle que s'il tient en entier d
 
 Un modèle à experts prend aussi 0,1 ms par couche pour choisir ses experts. C'est juste sur les cartes NVIDIA récentes, mais les anciennes et les AMD peuvent aller presque deux fois moins vite : le site le dit dans son explication.
 
+En RAM, la vitesse dépend du processeur : il lit une barrette par canal, donc des canaux vides le ralentissent. Avec deux barrettes par canal, le site compte la vitesse officielle, plus basse sur les Ryzen (`cpuMemorySpeedTwoPerChannelMts`). Remplis ce champ si le fabricant la donne : les manuels des cartes mères ASRock reprennent les valeurs d'AMD.
+
 Le grand chiffre des tokens/s vaut pour un contexte vide. Le site donne aussi la vitesse une fois le contexte plein, plus basse, car le PC relit le contexte à chaque token : en entier, ou un tiers avec `aiModelSparseAttention`.
 
 Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui écrit plus vite qu'on ne lit sur ce PC (`suggest`).
