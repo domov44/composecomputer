@@ -1,14 +1,19 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { findIssues, FLAT, type Issue } from "@/lib/compatibility";
-import { countOf, DEFAULT_COUNTS, factsOf, formatPrice, openSteps, partOf, quantities, settle, totals, writeCounts, type Counts, type Part, type Selection, type Step } from "@/lib/configurator";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { findIssues } from "@/lib/compatibility";
+import {
+  countOf, DEFAULT_COUNTS, factsOf, formatPrice, openSteps, partOf, quantities, settle, totals, writeCounts,
+  type Counts, type Part, type Selection, type Step,
+} from "@/lib/configurator";
 import { bodoni, sofia } from "@/lib/fonts";
 import type { Model } from "@/lib/localAi";
 import BuildStage from "./BuildStage";
 import LocalAi from "./LocalAi";
-import type { Build } from "./scene";
+import PartNote from "./PartNote";
+import Picture from "./Picture";
+import Shelf, { type Option } from "./Shelf";
+import { useBuild } from "./useBuild";
 import styles from "./Configurator.module.css";
 
 /** The next part to choose. An optional one is only offered on the way, and never needed to finish. */
@@ -22,16 +27,6 @@ const DONE = "done";
 
 /** A label in the middle of a sentence: "Graphics card" loses its capital, "PCIe switch" does not. */
 const inline = (label: string) => label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase());
-
-const ISSUE_LABELS: Record<Issue["level"], string> = { blocking: "Does not fit.", warning: "Good to know.", unknown: "" };
-
-function Issues({ issues }: { issues: Issue[] }) {
-  return issues.map(({ level, text }) => (
-    <span key={text} className={styles.issue} data-level={level}>
-      {ISSUE_LABELS[level] && <strong>{ISSUE_LABELS[level]} </strong>}{text}
-    </span>
-  ));
-}
 
 /* Parts that can be fitted more than once. */
 const UNITS: Record<string, [string, string]> = {
@@ -57,7 +52,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   const [selection, setSelection] = useState(initial);
   /* what the visitor asked for: a smaller motherboard limits it, without forgetting it */
   const [wanted, setWanted] = useState(initialCounts);
-  const { counts, limits, asleep, linked } = quantities(steps, selection, wanted);
+  const { counts, limits, asleep, linked, slotOf } = quantities(steps, selection, wanted);
   const open = openSteps(steps, selection);
   const pick = (id: string) => partOf(steps.find((item) => item.id === id), selection);
   const chosen = open.flatMap((step) => {
@@ -71,10 +66,11 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   const ready = complete && !blocked;
 
   const [active, setActive] = useState<string>(() => (ready ? DONE : (nextStep(open, selection) ?? open[0]).id));
+  /* a part under the pointer, shown in the PC before it is chosen */
+  const [tried, setTried] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const tray = useRef<HTMLDivElement>(null);
-  const rail = useRef<HTMLElement>(null);
-  const cards = useRef<HTMLFieldSetElement>(null);
+  const root = useRef<HTMLElement>(null);
+  const rail = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   /* the speed is written next to the PC, but it belongs to the AI settings */
   const [sky, setSky] = useState<HTMLElement | null>(null);
@@ -83,15 +79,20 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   const step = open.find(({ id }) => id === active) ?? open[0];
   const next = nextStep(open, selection, step);
   const part = partOf(step, selection);
-  const options = step.parts.map((option) => {
+  const options = step.parts.map((option): Option => {
     const picked = settle(steps, { ...selection, [step.id]: option.slug });
     const fitted = quantities(steps, picked, wanted).counts;
     const found = findIssues(factsOf(steps, picked, fitted), step.id);
     const checked = part === option;
+    const count = countOf(step.id, fitted);
     // A part that is already in stays selectable, so it can be seen and removed.
-    return { option, count: countOf(step.id, fitted), found, checked, impossible: !checked && found[0]?.level === "blocking" };
+    return { option, count, price: priceOf(step.id, option, count), found, checked, impossible: !checked && found[0]?.level === "blocking" };
   }).sort((a, b) => Number(a.impossible) - Number(b.impossible));
+  const trial = options.find(({ option, checked }) => !checked && option.slug === tried);
+  const shown = done ? undefined : trial ?? options.find(({ checked }) => checked);
+
   const limit = limits[step.id as keyof Counts] ?? 1;
+  const count = countOf(step.id, counts);
   // Each processor gets the same memory.
   const increment = step.id === "ram" ? counts.cpu : 1;
   const linkable = !selection["pcie-switch"] && open.some(({ id }) => id === "pcie-switch");
@@ -101,27 +102,15 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   else if (step.id === "psu" && limit > 1) hint = "Each extra power supply is a backup.";
   const sums = totals(chosen);
   const unpriced = chosen.filter((item) => !item.part.price).length;
-  const lastLabel = models.length > 0 ? "Run AI" : "Finish";
 
   const focus = done ? null : step.id;
-  const build = useMemo<Build>(() => {
-    const { counts, slotOf } = quantities(steps, selection, wanted);
-    const enclosure = partOf(steps.find(({ id }) => id === "case"), selection);
-    const parts = steps.flatMap((item) => {
-      // Before a case is chosen, the first one is shown as an outline.
-      const shown = partOf(item, selection) ?? (item.id === "case" ? item.parts[0] : undefined);
-      if (!shown?.model) return [];
-      const src = `/api/wordpress-media?url=${encodeURIComponent(shown.model)}`;
-      return Array.from({ length: countOf(item.id, counts) }, (_, index) => ({ step: item.id, name: shown.name, src, slot: slotOf(item.id, index) }));
-    });
-    const rack = !enclosure?.rack ? null : enclosure.facts.height && enclosure.facts.height < FLAT ? "flat" : "tall";
-    return { parts, focus, ghostCase: !enclosure, rack, complete: focus === null };
-  }, [steps, selection, wanted, focus]);
+  const { plan, build } = useBuild({ steps, selection, wanted, focus, tried: trial?.option.slug, misfit: Boolean(trial?.impossible) });
 
-  function change(value: Selection, amounts = wanted) {
+  function change(value: Selection, amounts: Counts) {
     const settled = settle(steps, value);
     setSelection(settled);
     setWanted(amounts);
+    setTried(null);
     setCopied(false);
     const url = new URL(window.location.href);
     const slugs = Object.values(settled);
@@ -130,27 +119,28 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
     writeCounts(url.searchParams, settled, quantities(steps, settled, amounts).counts);
     window.history.replaceState(null, "", url.href.replaceAll("%2C", ","));
   }
+  const setCount = (value: number) => change(selection, { ...wanted, [step.id]: value });
 
   useEffect(() => {
     const list = rail.current, current = list?.querySelector<HTMLElement>("[aria-current]");
     if (list && current) list.scrollTo({ left: current.parentElement!.offsetLeft - (list.clientWidth - current.offsetWidth) / 2, behavior: "smooth" });
   }, [active]);
 
-  /* the buttons that come with a choice make the list shorter: keep the chosen part in sight */
-  useEffect(() => {
-    const list = cards.current, picked = list?.querySelector("label:has(:checked)");
-    if (!list || !picked) return;
-    const view = list.getBoundingClientRect(), card = picked.getBoundingClientRect();
-    const top = Math.min(card.top - view.top - 4, Math.max(0, card.bottom - view.bottom + 16));
-    /* on small screens the list is a row */
-    const left = Math.min(card.left - view.left, Math.max(0, card.right - view.right));
-    if (top || left) list.scrollBy({ top, left, behavior: "smooth" });
-  }, [active, selection, wanted]);
+  function show(id: string) {
+    setTried(null);
+    setActive(id);
+  }
 
   /** Go to a step from a button that goes away with the current one: the focus moves to the new heading. */
   function go(id: string) {
-    setActive(id);
+    show(id);
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+  }
+
+  /** Open the step of a part clicked in the PC, or the one it is waiting for. */
+  function reach(id: string) {
+    const item = open.find((other) => other.id === id);
+    show(item?.needs && !selection[item.needs] ? (nextStep(open, selection) ?? item).id : id);
   }
 
   async function copyLink() {
@@ -162,127 +152,137 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
     }
   }
 
-  return (
-    <section id="build" className={`${styles.root} ${bodoni.variable} ${sofia.variable}`} data-night={done || undefined} aria-labelledby="build-title">
-      <BuildStage build={build} tray={tray} label={`3D view of your PC: ${chosen.map(({ part, count }) => count > 1 ? `${count} × ${part.name}` : part.name).join(", ") || "no parts yet"}`} />
+  const goOn = () => go(next?.id ?? DONE);
+  const size = step.id === "ram" ? part?.stick.capacity : part?.vram?.capacity;
 
-      <div className={styles.sky}>
-        <div className={styles.intro} data-hidden={chosen.length > 0 || undefined}>
-          <h2 id="build-title">Make your build</h2>
-          <p>Every part you choose goes straight into the PC.</p>
-        </div>
-        <div ref={setSky} className={styles.speed} inert={!done} />
+  return (
+    <section id="build" ref={root} className={`${styles.root} ${bodoni.variable} ${sofia.variable}`} data-night={done || undefined} aria-labelledby="build-title"
+      style={{ "--count": open.length + 1 } as CSSProperties}>
+      <BuildStage build={build} root={root} onPick={reach} onCarry={setTried}
+        onDrop={(slug) => {
+          if (options.find(({ option }) => option.slug === slug)?.impossible) return false;
+          change({ ...selection, [step.id]: slug }, wanted);
+          return true;
+        }}
+        label={`3D view of your PC: ${chosen.map(({ part, count }) => count > 1 ? `${count} × ${part.name}` : part.name).join(", ") || "no parts yet"}`} />
+
+      {/* the same steps and quantities have buttons below, made for the keyboard and screen readers */}
+      <div className={styles.marks} aria-hidden>
+        <svg><path data-lead /><path data-lead /></svg>
+        {open.map(({ id, label, needs }) => (!needs || selection[needs]) && (
+          <button key={id} type="button" tabIndex={-1} className={styles.mark} data-at={id} data-filled={selection[id] ? true : undefined}
+            data-current={id === focus || undefined} onClick={() => reach(id)}>
+            <span>{pick(id)?.name ?? label}</span>
+          </button>
+        ))}
+        {!done && part && !trial && Array.from({ length: limit - count }, (_, index) => count + index).map((rank) => (
+          <button key={rank} type="button" tabIndex={-1} className={styles.mark} data-at={`${step.id}:${slotOf(step.id, rank)}`}
+            onClick={() => setCount(Math.ceil((rank + 1) / increment) * increment)} />
+        ))}
       </div>
 
-      <div ref={tray} className={styles.tray}>
-        <nav ref={rail} className={styles.nav} aria-label="Build steps">
-          <ol className={styles.rail}>
-            {open.map((item, index) => {
-              const fitted = partOf(item, selection);
-              const support = steps.find(({ id }) => id === item.needs);
-              const locked = Boolean(support && !selection[support.id]);
-              const count = countOf(item.id, counts);
-              return (
-                <li key={item.id} style={{ order: 2 * index }}>
-                  <button type="button" disabled={locked} data-filled={fitted ? true : undefined}
-                    aria-current={!done && item === step ? "step" : undefined} onClick={() => setActive(item.id)}>
+      <div className={styles.intro} data-hidden={chosen.length > 0 || shown ? true : undefined}>
+        <h2 id="build-title">Make <span>your build</span></h2>
+        <p>Every part you choose goes straight into the PC.</p>
+      </div>
+
+      <nav className={styles.steps} data-covers aria-label="Build steps">
+        <ol ref={rail}>
+          {open.map((item) => {
+            const fitted = partOf(item, selection);
+            const support = steps.find(({ id }) => id === item.needs);
+            const locked = Boolean(support && !selection[support.id]);
+            const amount = countOf(item.id, counts);
+            return (
+              <li key={item.id}>
+                <button type="button" disabled={locked} data-filled={fitted ? true : undefined}
+                  aria-current={!done && item === step ? "step" : undefined} onClick={() => show(item.id)}>
+                  <span className={styles.porthole}>
+                    <Picture part={fitted ?? partOf(item, plan) ?? item.parts[0]} step={item.id} look={fitted ? "real" : "sketch"} fit="round" />
+                  </span>
+                  <span className={styles.label}>
                     <span>{item.label}</span>
                     <small>
-                      {fitted ? `${count > 1 ? `${count} × ` : ""}${fitted.name}`
+                      {fitted ? `${amount > 1 ? `${amount} × ` : ""}${fitted.name}`
                         : locked ? `Needs a ${inline(support!.label)}` : item.optional ? "Optional" : "Not chosen yet"}
                     </small>
-                  </button>
-                </li>
-              );
-            })}
-            <li style={{ order: 2 * steps.length }}>
-              <button type="button" disabled={!ready} aria-current={done ? "step" : undefined} data-filled={done || undefined} onClick={() => setActive(DONE)}>
-                <span>{lastLabel}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          <li>
+            <button type="button" disabled={!ready} aria-current={done ? "step" : undefined} data-filled={done || undefined} data-ready={ready || undefined}
+              onClick={() => show(DONE)}>
+              <span className={styles.porthole}>
+                <svg className={styles.power} viewBox="0 0 24 24" aria-hidden><path d="M12 3v8M7.2 6.2a7.5 7.5 0 1 0 9.6 0" /></svg>
+              </span>
+              <span className={styles.label}>
+                <span>{models.length > 0 ? "Run AI" : "Finish"}</span>
                 <small>{complete && blocked ? "Some parts do not fit" : ready ? "Ready" : `${remaining} ${remaining === 1 ? "part" : "parts"} to go`}</small>
-              </button>
-            </li>
-          </ol>
-        </nav>
+              </span>
+            </button>
+          </li>
+        </ol>
+      </nav>
 
-        <div className={styles.bar}>
-          <h3 ref={heading} tabIndex={-1}>{done ? (models.length > 0 ? "Run AI at home" : "Your build is complete") : `Pick the ${inline(step.label)}`}</h3>
-          <p className={styles.total}>
-            {chosen.length === 0 && <small>No parts yet</small>}
-            {sums.length > 0 && <strong>{sums.map(formatPrice).join(" + ")}</strong>}
-            {sums.length > 0 && unpriced > 0 && <small>{unpriced === 1 ? "1 part has" : `${unpriced} parts have`} no price yet</small>}
-          </p>
-          <div className={styles.tools} inert={chosen.length === 0}>
-            <button type="button" onClick={copyLink}>{copied ? "Link copied" : "Copy link"}</button>
-            <button type="button" onClick={() => { change({}, DEFAULT_COUNTS); go(steps[0].id); }}>Start over</button>
-          </div>
-        </div>
+      {!done && (
+        <Shelf key={step.id} step={step} heading={heading} options={options} onTry={setTried}
+          title={<>Pick the <span>{inline(step.label)}</span></>} hint="Click one, or drag it into the PC."
+          onChoose={(slug) => change({ ...selection, [step.id]: slug }, wanted)} />
+      )}
 
-        {!done && (
-          <div key={step.id} className={styles.content} style={{ order: 2 * open.indexOf(step) + 1 }}>
-            <fieldset ref={cards} className={styles.cards}>
-              <legend className={styles.srOnly}>{step.label}</legend>
-              {options.map(({ option, count, found, checked, impossible }) => (
-                <label key={option.slug} className={styles.card}>
-                  <input type="radio" name={`build-${step.id}`} value={option.slug} checked={checked} disabled={impossible}
-                    onChange={() => change({ ...selection, [step.id]: option.slug })} />
-                  <span className={styles.name}>{option.name}</span>
-                  {option.specs.length > 0 && <small>{option.specs.join(", ")}</small>}
-                  {impossible && <Issues issues={found.slice(0, 1)} />}
-                  {/* only shown in the column. On small screens the same notes are under the cards */}
-                  {checked && found.length > 0 && <span className={styles.notes}><Issues issues={found} /></span>}
-                  {!option.model && <small>No 3D model for this part</small>}
-                  <span className={styles.price}>{priceOf(step.id, option, count)}</span>
-                </label>
-              ))}
-            </fieldset>
-
-            {step.optional && !part && (
-              <div className={styles.aside}>
-                <small>Optional. It lets the graphics cards talk to each other directly, which can speed up AI models shared between them.</small>
-                {(next || ready) && <button type="button" className={styles.link} onClick={() => go(next?.id ?? DONE)}>Continue without it</button>}
-              </div>
-            )}
-            {part && (
-              <div className={styles.aside}>
+      <div className={styles.side} data-covers hidden={done}>
+        {shown && (
+          <PartNote key={`${step.id}-${shown.option.slug}`} shown={shown}
+            next={next ? `Next: ${inline(next.label)}` : ready ? "Turn it on" : null} onNext={goOn}
+            onRemove={() => {
+              const rest = { ...selection };
+              delete rest[step.id];
+              change(rest, wanted);
+            }}
+            quantity={(limit > 1 || hint) && (
+              <>
                 {limit > 1 && (
-                  <label className={styles.quantity}>
-                    Quantity
-                    <select value={countOf(step.id, counts)} onChange={(event) => change(selection, { ...wanted, [step.id]: Number(event.target.value) })}>
-                      {Array.from({ length: limit / increment }, (_, index) => (index + 1) * increment).map((count) => {
-                        const size = step.id === "ram" ? part.stick.capacity : part.vram?.capacity;
-                        return <option key={count} value={count}>{countLabel(step.id, count)}{size && `, ${size * count} GB`}</option>;
-                      })}
-                    </select>
-                  </label>
+                  <div className={styles.quantity} role="group" aria-label="Quantity">
+                    <button type="button" aria-label="Fewer" disabled={count <= increment} onClick={() => setCount(count - increment)}>−</button>
+                    <output>{countLabel(step.id, count)}{size && `, ${size * count} GB`}</output>
+                    <button type="button" aria-label="More" disabled={count >= limit} onClick={() => setCount(count + increment)}>+</button>
+                    {limit > 2 * increment && count < limit && (
+                      <button type="button" className={styles.link} onClick={() => setCount(limit)}>Fill all {limit}</button>
+                    )}
+                  </div>
                 )}
                 {hint && <small>{hint}</small>}
-                <div className={styles.issues}><Issues issues={options.find(({ checked }) => checked)?.found ?? []} /></div>
-                <div className={styles.actions}>
-                  {(next || ready) && (
-                    <button type="button" className={styles.primary} onClick={() => go(next?.id ?? DONE)}>
-                      {next ? `Next: ${inline(next.label)}` : "Turn it on"}
-                    </button>
-                  )}
-                  <Link href={`/components/${part.slug}`}>Details</Link>
-                  <button type="button" className={styles.link}
-                    onClick={() => {
-                      const rest = { ...selection };
-                      delete rest[step.id];
-                      change(rest);
-                    }}>
-                    Remove
-                  </button>
-                </div>
-              </div>
-            )}
+              </>
+            )} />
+        )}
+        {!shown && step.optional && (
+          <div className={styles.note} data-note>
+            <small>Optional. It lets the graphics cards talk to each other directly, which can speed up AI models shared between them.</small>
+            {(next || ready) && <button type="button" className={styles.link} onClick={goOn}>Continue without it</button>}
           </div>
         )}
+      </div>
 
+      <div className={styles.summary}>
+        <p className={styles.total}>
+          {chosen.length === 0 && <small>No parts yet</small>}
+          {sums.length > 0 && <strong>{sums.map(formatPrice).join(" + ")}</strong>}
+          {sums.length > 0 && unpriced > 0 && <small>{unpriced === 1 ? "1 part has" : `${unpriced} parts have`} no price yet</small>}
+        </p>
+        <div className={styles.tools} inert={chosen.length === 0}>
+          <button type="button" onClick={copyLink}>{copied ? "Link copied" : "Copy link"}</button>
+          <button type="button" onClick={() => { change({}, DEFAULT_COUNTS); go(steps[0].id); }}>Start over</button>
+        </div>
+      </div>
+
+      <div ref={setSky} className={styles.speed} data-covers inert={!done} />
+      <div className={styles.panel} data-covers inert={!done}>
+        {done && <h3 ref={heading} tabIndex={-1}>{models.length > 0 ? "Run AI at home" : "Your build is complete"}</h3>}
         {models.length > 0 && (
-          <div className={styles.content} style={{ order: 2 * steps.length + 1 }} hidden={!done}>
-            <LocalAi models={models} gpu={pick("gpu")} cpu={pick("cpu")} ram={pick("ram")} bridge={pick("pcie-switch")}
-              counts={counts} limits={limits} linked={linked} linkable={linkable} sky={sky} />
-          </div>
+          <LocalAi models={models} gpu={pick("gpu")} cpu={pick("cpu")} ram={pick("ram")} bridge={pick("pcie-switch")}
+            counts={counts} limits={limits} linked={linked} linkable={linkable} sky={sky} />
         )}
       </div>
     </section>

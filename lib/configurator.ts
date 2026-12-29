@@ -188,6 +188,24 @@ export function settle(steps: Step[], selection: Selection): Selection {
   return kept;
 }
 
+/**
+ * A whole PC to draw around the chosen parts: the first part of each missing step that goes with the others.
+ * `fits` tells whether the part of one step has a place in a selection.
+ */
+export function draft(steps: Step[], selection: Selection, fits: (selection: Selection, id: string) => boolean): Selection {
+  let plan = selection;
+  for (const step of steps) {
+    if (plan[step.id] || step.optional) continue;
+    for (const part of step.parts) {
+      const next = settle(steps, { ...plan, [step.id]: part.slug });
+      if (!next[step.id] || !fits(next, step.id)) continue;
+      plan = next;
+      break;
+    }
+  }
+  return plan;
+}
+
 /** Two memory sticks, for dual channel. */
 export const DEFAULT_COUNTS: Counts = { cpu: 1, ram: 2, gpu: 1, psu: 1 };
 /* Names in a shared link. */

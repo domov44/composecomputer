@@ -128,7 +128,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
 
   return (
     <>
-      <fieldset className={styles.cards} data-models>
+      <fieldset className={styles.cards}>
         <legend className={styles.srOnly}>Model</legend>
         {models.map((item) => (
           <label key={item.id} className={styles.card}>
