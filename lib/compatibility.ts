@@ -36,6 +36,8 @@ export type Facts = {
   draw: number | null;
   /** MT/s: rated speed of a memory stick, or official limit of a processor. */
   memorySpeed: number | null;
+  /** MT/s: official limit of a processor with two sticks per channel. */
+  memorySpeedTwoPerChannel: number | null;
   xmp: boolean;
   expo: boolean;
 };
@@ -46,6 +48,9 @@ export type Issue = { level: Level | "unknown"; text: string };
 /** The problem in one sentence, null when the parts work together, undefined when a fact is missing. */
 type Verdict = string | null | undefined;
 type Rule = { level: Level; between: [string, string]; check: (a: Facts, b: Facts) => Verdict };
+
+/** Memory channels of all the processors, 0 when unknown. Each channel reads one stick at a time. */
+const channelsOf = ({ channels, count }: Facts) => (channels ?? 0) * count;
 
 const isAmd = (socket: string) => /^(AM\d|sTR|sWRX)/i.test(socket);
 
@@ -181,9 +186,22 @@ const RULES: Rule[] = [
     level: "warning",
     between: ["ram", "cpu"],
     check: (ram, cpu) => {
+      const channels = channelsOf(cpu);
+      if (!channels) return undefined;
+      return ram.count < channels
+        ? `The ${cpu.count > 1 ? "processors read" : "processor reads"} ${channels} sticks at once: with ${ram.count}, the memory runs at ${Math.round((100 * ram.count) / channels)}% of its speed.`
+        : null;
+    },
+  },
+  {
+    level: "warning",
+    between: ["ram", "cpu"],
+    check: (ram, cpu) => {
       if (!ram.memorySpeed || !cpu.memorySpeed) return undefined;
-      return ram.memorySpeed <= cpu.memorySpeed
-        ? null
+      const channels = channelsOf(cpu), slowed = channels > 0 && ram.count > channels && cpu.memorySpeedTwoPerChannel;
+      if (ram.memorySpeed <= (slowed || cpu.memorySpeed)) return null;
+      return slowed
+        ? `With more than ${channels} sticks, the processor is rated for ${slowed} MT/s instead of ${cpu.memorySpeed}: ${ram.memorySpeed} MT/s is an overclock, so full speed is not guaranteed.`
         : `${ram.memorySpeed} MT/s is an overclock: the processor is rated for ${cpu.memorySpeed} MT/s, so full speed is not guaranteed.`;
     },
   },
@@ -191,11 +209,14 @@ const RULES: Rule[] = [
     level: "warning",
     between: ["ram", "cpu"],
     check: (ram, cpu) => {
-      if (!ram.modules.length || !cpu.channels) return undefined;
+      const channels = channelsOf(cpu);
+      if (!ram.modules.length || !channels) return undefined;
+      // The rule above gives the exact speed, when the sheet of the processor has it.
+      if (cpu.memorySpeedTwoPerChannel) return null;
       // AMD rates the 9800X3D for DDR5-5600 with two sticks, and DDR5-3600 with four. Registered memory is made for this.
       // https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9800x3d.html
-      return ram.modules.includes("UDIMM") && ram.count > cpu.channels * cpu.count
-        ? `${ram.count} sticks often have to run slower than ${cpu.channels * cpu.count}. Check the memory list of the motherboard.`
+      return ram.modules.includes("UDIMM") && ram.count > channels
+        ? `${ram.count} sticks often have to run slower than ${channels}. Check the memory list of the motherboard.`
         : null;
     },
   },

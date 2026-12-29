@@ -126,6 +126,8 @@ Plusieurs cartes graphiques n'accélèrent un modèle que s'il tient en entier d
 
 Un modèle à experts prend aussi 0,1 ms par couche pour choisir ses experts. C'est juste sur les cartes NVIDIA récentes, mais les anciennes et les AMD peuvent aller presque deux fois moins vite : le site le dit dans son explication.
 
+En RAM, la vitesse dépend du processeur : il lit une barrette par canal, donc des canaux vides le ralentissent. Avec deux barrettes par canal, le site compte la vitesse officielle, plus basse sur les Ryzen (`cpuMemorySpeedTwoPerChannelMts`). Remplis ce champ si le fabricant la donne : les manuels des cartes mères ASRock reprennent les valeurs d'AMD.
+
 Le grand chiffre des tokens/s vaut pour un contexte vide. Le site donne aussi la vitesse une fois le contexte plein, plus basse, car le PC relit le contexte à chaque token : en entier, ou un tiers avec `aiModelSparseAttention`.
 
 Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui écrit plus vite qu'on ne lit sur ce PC (`suggest`).
@@ -136,7 +138,7 @@ Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui
 - Styles : modules CSS pour les blocs et le configurateur.
 - Commentaires en anglais, seulement pour une unité, une source ou une raison que le code ne montre pas.
 - Vérifie un changement visuel dans le navigateur, sur ordinateur et sur mobile.
-- Commit et push seulement si l'utilisateur le demande. Messages au format `feat(configurator): …`. Les pull requests visent `develop`.
+- Commit, push et pull request seulement si l'utilisateur le demande. Suis alors `.agents/skills/push/SKILL.md` : messages au format `feat(configurator): …`, pull requests vers `develop`.
 
 ---
 

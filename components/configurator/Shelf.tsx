@@ -24,11 +24,13 @@ export default function Shelf({ step, title, hint, heading, options, onTry, onCh
   options: Option[];
   /** Show a part in its place, before choosing it. */
   onTry: (slug: string | null) => void;
-  onChoose: (slug: string) => void;
+  /** `pointed` with the mouse or a finger: the arrow keys choose every part they go through. */
+  onChoose: (slug: string, pointed: boolean) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const id = useId();
   const wish = useRef(0);
+  const pointed = useRef(false);
   const [ends, setEnds] = useState({ start: true, end: true });
 
   /* crossing the shelf must not try every part on the way */
@@ -67,7 +69,8 @@ export default function Shelf({ step, title, hint, heading, options, onTry, onCh
         <h3 id={id} ref={heading} tabIndex={-1}>{title}</h3>
         <p>{hint}</p>
       </div>
-      <div ref={row} className={styles.row} data-start={ends.start || undefined} data-end={ends.end || undefined}>
+      <div ref={row} className={styles.row} data-start={ends.start || undefined} data-end={ends.end || undefined}
+        onPointerDown={() => { pointed.current = true; }} onKeyDown={() => { pointed.current = false; }}>
         {options.map(({ option, price, found, checked, impossible }, index) => (
           <label key={option.slug} className={styles.item} data-part={option.slug} data-misfit={impossible || undefined}
             style={{ animationDelay: `${index * 45}ms` }}
@@ -79,7 +82,7 @@ export default function Shelf({ step, title, hint, heading, options, onTry, onCh
               onChange={() => {
                 clearTimeout(wish.current);
                 if (impossible) onTry(option.slug);
-                else onChoose(option.slug);
+                else onChoose(option.slug, pointed.current);
               }} />
             <Picture part={option} step={step.id} />
             <span className={styles.tag}>

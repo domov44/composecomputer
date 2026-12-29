@@ -114,6 +114,8 @@ export type BuildComponent = {
     cpuSocket: string[] | null;
     cpuMemoryTypes: string[] | null;
     cpuMemorySpeedMts: number | null;
+    /** Four sticks on a desktop processor: the official speed is lower. */
+    cpuMemorySpeedTwoPerChannelMts: number | null;
     cpuTdpW: number | null;
     cpuMemoryBandwidthGbs: number | null;
     cpuMemoryChannels: number | null;
@@ -196,7 +198,7 @@ export async function getBuildComponents(): Promise<BuildComponent[]> {
                 currency
                 model3dGlb { node { mediaItemUrl } }
               }
-              componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
+              componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuMemorySpeedTwoPerChannelMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
               componentMotherboard { motherboardSocket motherboardSocketCount motherboardFormFactor motherboardMemoryType
                 motherboardDimmCount motherboardMemoryMaxGb motherboardEccUnbuffered motherboardEccRegistered motherboardPcieX16Count
               }

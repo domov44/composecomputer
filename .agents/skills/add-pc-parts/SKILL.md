@@ -101,10 +101,13 @@ Ajoute à `pc-part-anchors` ce que ces modèles t'ont appris : coin du détrompe
 
 Une pièce d'une catégorie connue ne demande pas de code. Un nouveau format peut demander une vue de caméra, une règle ou un calcul de quantités : suis « Ajouter quelque chose » dans `AGENTS.md`, avec un test.
 
-Essaie ensuite le site avec les brouillons, sans les publier :
+Essaie ensuite le site avec les brouillons, sans les publier. Compile dans une copie : `next build` remplace le dossier `.next`, et casse le site que l'utilisateur garde ouvert avec `npm start`.
 
 ```bash
-npx next build
+mkdir -p <dossier de travail>/site
+rsync -a --exclude .next --exclude node_modules --exclude model3d --exclude .git ./ <dossier de travail>/site/
+cp -Rc node_modules <dossier de travail>/site/
+cd <dossier de travail>/site && npx next build
 DRAFTS=<dossier de travail>/drafts.json NODE_OPTIONS="--import $PWD/.agents/skills/add-pc-parts/scripts/drafts.mjs" npx next start -p 3105
 ```
 
@@ -118,7 +121,7 @@ Sur ordinateur et sur mobile, avec un vrai navigateur :
 
 `playwright-core` avec le Chrome installé (`channel: "chrome"`) suffit. Installe-le dans ton dossier de travail, pas dans le dépôt.
 
-Le serveur de l'utilisateur tourne souvent sur le port 3000, et `next build` ne le gêne pas. Arrête tes serveurs par leur port, par exemple `kill $(lsof -ti tcp:3105 -sTCP:LISTEN)` : un `pkill next` couperait aussi le sien.
+Le serveur de l'utilisateur tourne souvent sur le port 3000. Arrête tes serveurs par leur port, par exemple `kill $(lsof -ti tcp:3105 -sTCP:LISTEN)` : un `pkill next` couperait aussi le sien.
 
 ## 7. Rendre compte, puis publier
 
@@ -130,4 +133,4 @@ Une fiche publiée apparaît aussitôt sur le site. Si le code a changé, attend
 await wp.publish("amd-epyc-7532", "silverstone-rm44");   // la dernière publiée passe en tête de sa liste
 ```
 
-Ouvre ensuite le site en ligne et monte un PC avec ces pièces. Pour finir, arrête tes serveurs et ferme tes onglets.
+Ouvre ensuite le site en ligne et monte un PC avec ces pièces. Pour finir, arrête tes serveurs, ferme tes onglets et supprime la copie du site, qui contient `.env.local`.

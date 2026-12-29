@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { findIssues } from "@/lib/compatibility";
 import {
   countOf, DEFAULT_COUNTS, factsOf, formatPrice, openSteps, partOf, quantities, settle, totals, writeCounts,
@@ -24,6 +24,8 @@ function nextStep(steps: Step[], selection: Selection, current?: Step) {
 }
 
 const DONE = "done";
+/* Milliseconds a chosen part takes to reach its place, with LAND in scene.ts, and a moment to see it there. */
+const LANDING = 950;
 
 /** A label in the middle of a sentence: "Graphics card" loses its capital, "PCIe switch" does not. */
 const inline = (label: string) => label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase());
@@ -68,6 +70,8 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   const [active, setActive] = useState<string>(() => (ready ? DONE : (nextStep(open, selection) ?? open[0]).id));
   /* a part under the pointer, shown in the PC before it is chosen */
   const [tried, setTried] = useState<string | null>(null);
+  /* a part that was just put in with the mouse or a finger */
+  const [fresh, setFresh] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const root = useRef<HTMLElement>(null);
   const rail = useRef<HTMLOListElement>(null);
@@ -89,7 +93,8 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
     return { option, count, price: priceOf(step.id, option, count), found, checked, impossible: !checked && found[0]?.level === "blocking" };
   }).sort((a, b) => Number(a.impossible) - Number(b.impossible));
   const trial = options.find(({ option, checked }) => !checked && option.slug === tried);
-  const shown = done ? undefined : trial ?? options.find(({ checked }) => checked);
+  const placed = options.find(({ checked }) => checked);
+  const shown = done ? undefined : trial ?? placed;
 
   const limit = limits[step.id as keyof Counts] ?? 1;
   const count = countOf(step.id, counts);
@@ -100,6 +105,9 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   let hint = "";
   if (idle > 0) hint = `The other ${idle > 1 ? `${idle} slots need` : "slot needs"} another processor${step.id === "gpu" && linkable ? " or a PCIe switch" : ""}.`;
   else if (step.id === "psu" && limit > 1) hint = "Each extra power supply is a backup.";
+  const adjustable = limit > 1 || hint !== "";
+  /* no quantity to choose and nothing to read: the next step opens without the button */
+  const passing = next && !trial && !adjustable && placed?.option.slug === fresh && placed.found.every(({ level }) => level === "unknown") ? fresh : null;
   const sums = totals(chosen);
   const unpriced = chosen.filter((item) => !item.part.price).length;
 
@@ -126,8 +134,14 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
     if (list && current) list.scrollTo({ left: current.parentElement!.offsetLeft - (list.clientWidth - current.offsetWidth) / 2, behavior: "smooth" });
   }, [active]);
 
+  function choose(slug: string, pointed: boolean) {
+    change({ ...selection, [step.id]: slug }, wanted);
+    setFresh(pointed ? slug : null);
+  }
+
   function show(id: string) {
     setTried(null);
+    setFresh(null);
     setActive(id);
   }
 
@@ -153,6 +167,12 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   }
 
   const goOn = () => go(next?.id ?? DONE);
+  const pass = useEffectEvent(goOn);
+  useEffect(() => {
+    if (!passing) return;
+    const timer = setTimeout(() => pass(), LANDING);
+    return () => clearTimeout(timer);
+  }, [passing]);
   const size = step.id === "ram" ? part?.stick.capacity : part?.vram?.capacity;
 
   return (
@@ -161,7 +181,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
       <BuildStage build={build} root={root} onPick={reach} onCarry={setTried}
         onDrop={(slug) => {
           if (options.find(({ option }) => option.slug === slug)?.impossible) return false;
-          change({ ...selection, [step.id]: slug }, wanted);
+          choose(slug, true);
           return true;
         }}
         label={`3D view of your PC: ${chosen.map(({ part, count }) => count > 1 ? `${count} × ${part.name}` : part.name).join(", ") || "no parts yet"}`} />
@@ -229,7 +249,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
       {!done && (
         <Shelf key={step.id} step={step} heading={heading} options={options} onTry={setTried}
           title={<>Pick the <span>{inline(step.label)}</span></>} hint="Click one, or drag it into the PC."
-          onChoose={(slug) => change({ ...selection, [step.id]: slug }, wanted)} />
+          onChoose={choose} />
       )}
 
       <div className={styles.side} data-covers hidden={done}>
@@ -241,7 +261,8 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
               delete rest[step.id];
               change(rest, wanted);
             }}
-            quantity={(limit > 1 || hint) && (
+            passing={passing !== null}
+            quantity={adjustable && (
               <>
                 {limit > 1 && (
                   <div className={styles.quantity} role="group" aria-label="Quantity">
@@ -273,7 +294,10 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
         </p>
         <div className={styles.tools} inert={chosen.length === 0}>
           <button type="button" onClick={copyLink}>{copied ? "Link copied" : "Copy link"}</button>
-          <button type="button" onClick={() => { change({}, DEFAULT_COUNTS); go(steps[0].id); }}>Start over</button>
+          <button type="button" className={styles.reset} onClick={() => { change({}, DEFAULT_COUNTS); go(steps[0].id); }}>
+            <svg viewBox="0 0 24 24" aria-hidden><path d="M5.2 8.2A8 8 0 1 1 4 12.6M4.6 3.6v4.9h4.9" /></svg>
+            Reset
+          </button>
         </div>
       </div>
 
