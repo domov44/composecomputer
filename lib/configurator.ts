@@ -23,8 +23,8 @@ export type Part = {
   watts: number | null;
   /** GB and GB/s. */
   vram: { capacity: number; bandwidth: number } | null;
-  /** RAM bandwidth of a processor in GB/s, all channels in use. */
-  memoryBandwidth: { total: number; channels: number } | null;
+  /** RAM bandwidth of a processor in GB/s, all channels in use, and its limit in MT/s with two sticks per channel. */
+  memoryBandwidth: { total: number; channels: number; twoPerChannel: number | null } | null;
   /** One memory stick: size in GB, speed in MT/s. */
   stick: { capacity: number | null; speed: number | null };
 };
@@ -119,6 +119,7 @@ function toPart(component: BuildComponent): Part {
       recommendedPower: gpu?.recommendedPsuW ?? null,
       draw: gpu?.gpuPowerW ?? null,
       memorySpeed: ram?.ramSpeedMts ?? cpu?.cpuMemorySpeedMts ?? null,
+      memorySpeedTwoPerChannel: cpu?.cpuMemorySpeedTwoPerChannelMts ?? null,
       xmp: Boolean(ram?.ramXmp),
       expo: Boolean(ram?.ramExpo),
     },
@@ -136,7 +137,7 @@ function toPart(component: BuildComponent): Part {
       ? { capacity: gpu.vramCapacityGb, bandwidth: gpu.memoryBandwidthGbs }
       : null,
     memoryBandwidth: cpu?.cpuMemoryBandwidthGbs
-      ? { total: cpu.cpuMemoryBandwidthGbs, channels: cpu.cpuMemoryChannels || 2 }
+      ? { total: cpu.cpuMemoryBandwidthGbs, channels: cpu.cpuMemoryChannels || 2, twoPerChannel: cpu.cpuMemorySpeedTwoPerChannelMts || null }
       : null,
     stick: { capacity: ram?.ramModuleCapacityGb || null, speed: ram?.ramSpeedMts || null },
   };
