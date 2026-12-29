@@ -294,7 +294,10 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
         </p>
         <div className={styles.tools} inert={chosen.length === 0}>
           <button type="button" onClick={copyLink}>{copied ? "Link copied" : "Copy link"}</button>
-          <button type="button" onClick={() => { change({}, DEFAULT_COUNTS); go(steps[0].id); }}>Start over</button>
+          <button type="button" className={styles.reset} onClick={() => { change({}, DEFAULT_COUNTS); go(steps[0].id); }}>
+            <svg viewBox="0 0 24 24" aria-hidden><path d="M5.2 8.2A8 8 0 1 1 4 12.6M4.6 3.6v4.9h4.9" /></svg>
+            Reset
+          </button>
         </div>
       </div>
 
