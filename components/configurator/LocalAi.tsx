@@ -22,7 +22,7 @@ const SPARSE_TEST = "https://dev.to/engine7/35b-into-a-32g-card-qwen4-35b-a3b-lo
 const MTP_TESTS = { dense: "https://github.com/sudoingX/qwen38-mtp", experts: "https://github.com/sudoingX/qwen4-35b-mtp" };
 const MTP_PROBLEMS: Record<MtpProblem, string> = {
   model: "This model does not have it",
-  "untested model": "No published test with this model yet",
+  "untested model": "No reliable published test with this model yet",
   ram: "It may also help with RAM, but no published test is close enough to count it",
   shared: "Not counted with a part of the model in RAM: tests go from slower to 60% faster",
   "several cards": "No published test with cards sharing this kind of model yet",
