@@ -62,7 +62,7 @@ Dans Blender (Z en haut), l'export glTF donne : x = X, y = Z, z = -Y.
 | Type | Ancrage | Point |
 |---|---|---|
 | `case` | `slot_motherboard` | centre du PCB, sur le dessus des entretoises, avec le cache des ports en face de l'ouverture arrière |
-| `case` | `slot_psu` | centre de l'ouverture arrière de l'alimentation, face intérieure du panneau |
+| `case` | `slot_psu` | centre de l'ouverture arrière de l'alimentation, face intérieure du panneau. Tourné de 180° autour de Z : dans une tour, l'alimentation se monte ventilateur en bas |
 | `case` rack | `slot_psu_1`, `slot_psu_2`… | pareil, une baie chacun |
 | `case` rack | `slot_gpu_1`, `slot_gpu_2`… | seulement si les cartes graphiques se fixent au châssis : là où arrive le `plug` de chaque carte, avec sa rotation |
 | `case` rack | `slot_pcie-switch` | là où arrive le `plug` du switch |
