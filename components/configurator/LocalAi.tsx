@@ -4,8 +4,8 @@ import { Fragment, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Counts, Part } from "@/lib/configurator";
 import {
-  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, mtpGain, PRECISIONS, promptSpeed, ramBandwidth,
-  RESERVED, suggest, type Mode, type Model, type MtpProblem,
+  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, promptSpeed, ramBandwidth,
+  RESERVED, suggest, type Mode, type Model,
 } from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
@@ -18,15 +18,12 @@ const MODES: { id: Mode; name: string; hint: string }[] = [
 /** Speed measured with llama.cpp as the context fills up. */
 const FULL_TEST = "https://github.com/ggml-org/llama.cpp/tree/master/benches";
 const SPARSE_TEST = "https://dev.to/engine7/35b-into-a-32g-card-qwen4-35b-a3b-local-deployment-on-rtx-5090-197-tokenss-3enn";
-/** With and without multi-token prediction on the same cards, for a dense model and for a mixture of experts. */
-const MTP_TESTS = { dense: "https://github.com/sudoingX/qwen38-mtp", experts: "https://github.com/sudoingX/qwen4-35b-mtp" };
-const MTP_PROBLEMS: Record<MtpProblem, string> = {
-  model: "This model does not have it",
-  "untested model": "No reliable published test with this model yet",
-  ram: "It may also help with RAM, but no published test is close enough to count it",
-  shared: "Not counted with a part of the model in RAM: tests go from slower to 60% faster",
-  "several cards": "No published test with cards sharing this kind of model yet",
-  room: "Not enough VRAM left for it",
+/** What to do with multi-token prediction, from the published tests of the model. */
+const MTP_ADVICE = {
+  positive: "Recommended: most published tests of this model write faster with it.",
+  mixed: "Worth a try: the published tests of this model disagree.",
+  negative: "Not recommended: most published tests of this model write slower with it.",
+  untested: "Worth a try: no published test of this model was found.",
 };
 
 /** About 500 words a page, and 4 tokens for 3 words. */
@@ -35,9 +32,6 @@ const seconds = (value: number) => (value < 1 ? "under 1 s" : `~${Math.round(val
 
 const gb = (value: number) => `${value.toFixed(value >= 0.05 && value < 10 ? 1 : 0)} GB`;
 const speed = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
-
-/** Gain rounded to 5%, as the tests are too far apart for more. */
-const percent = (gain: number) => Math.round((gain - 1) * 20) * 5;
 
 /** What the speed feels like. People read about 5 tokens per second. */
 const feel = (value: number) =>
@@ -88,7 +82,6 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const [wantedContext, setContext] = useState(DEFAULTS.context);
   const [mode, setMode] = useState(DEFAULTS.mode);
   const [share, setShare] = useState(DEFAULTS.share);
-  const [wantsMtp, setMtp] = useState(false);
   const [price, setPrice] = useState("0.18");
 
   const vram = gpu?.vram ? { ...gpu.vram, pace: cardPace(gpu.vram.architecture, gpu.vram.type) } : null;
@@ -105,13 +98,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const model = models.find(({ id }) => id === modelId) ?? suggest(models, hardware);
   const contexts = contextsOf(model);
   const contextFor = (item: Model) => contextsOf(item).findLast((size) => size <= wantedContext) ?? contextsOf(item)[0];
-  const setup = (item: Model) => ({ ...hardware, model: item, precision, context: contextFor(item), mode, share, mtp: wantsMtp });
-  const run = (item: Model) => estimate(setup(item));
-  const found = mtpGain(setup(model));
-  const boost = typeof found === "object" ? found : null;
-  const mtp = wantsMtp && boost !== null;
-  const mtpHint = typeof found === "string" ? MTP_PROBLEMS[found]
-    : `About ${percent(found.gain)}% faster${found.tested ? " on this card" : ". Rough estimate: no test with this kind of card"}`;
+  const run = (item: Model) => estimate({ ...hardware, model: item, precision, context: contextFor(item), mode, share });
   const result = run(model);
   const summary = (item: Model) => {
     const { missing, tokensPerSecond, share: inVram } = run(item);
@@ -167,7 +154,6 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
             <input type="radio" name="ai-model" checked={item === model} onChange={() => setModelId(item.id)} />
             <span className={styles.name}>{item.name}</span>
             <small>{summary(item)}</small>
-            {item.mtp && <small>{wantsMtp && typeof mtpGain(setup(item)) === "object" ? "With MTP" : "MTP available"}</small>}
           </label>
         ))}
       </fieldset>
@@ -213,17 +199,13 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
 
       </div>
 
-      <section className={styles.boosts} aria-labelledby="ai-boosts">
-        <h4 id="ai-boosts">Available optimizations</h4>
-        <div className={styles.field}>
-          <label className={styles.check}>
-            <input type="checkbox" checked={mtp} disabled={!boost} aria-describedby="ai-mtp-hint"
-              onChange={(event) => setMtp(event.target.checked)} />
-            Guess tokens ahead (MTP)
-          </label>
-          <small id="ai-mtp-hint">{mtpHint}</small>
-        </div>
-      </section>
+      {model.mtp && (
+        <section className={styles.boosts} aria-labelledby="ai-boosts">
+          <h4 id="ai-boosts">Available optimizations</h4>
+          <p><strong>MTP</strong>, to guess a few tokens ahead</p>
+          <small>{MTP_ADVICE[model.mtpAdvice ?? "untested"]} It is a setting of the software, and is not counted in the speed.</small>
+        </section>
+      )}
 
       {sky && createPortal(
         <>
@@ -274,14 +256,8 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
             {model.mtp && (
               <p>
                 This model has MTP, or multi-token prediction: it guesses a few tokens ahead, then checks them all at once.
-                {typeof found === "object"
-                  ? ` ${mtp ? "It is counted" : "Turned on, it would be counted"} as ${percent(found.gain)}% faster, and takes about ${gb(model.mtp.vram)} of VRAM.`
-                  : ` It is not counted here. ${MTP_PROBLEMS[found]}.`}{" "}
-                {boost && !boost.tested
-                  ? "No test was found with this kind of card, so this is the lowest gain of all the families"
-                  : "The gain is the middle value for cards of the same family"} in <a href={model.active < 1 ? MTP_TESTS.experts : MTP_TESTS.dense} target="_blank" rel="noreferrer">published
-                tests</a>. It is less certain than the rest: it changes with the text, the
-                software and the settings, and is higher for code than for prose.
+                The gain is not counted here, as it changes with the graphics card, the text and the settings. It is often
+                higher for code than for prose, and can turn into a loss when a part of the model is in RAM.
               </p>
             )}
             {counts.gpu > 1 && (

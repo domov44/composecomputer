@@ -19,9 +19,8 @@ export type AiModelEntry = {
     aiModelCacheBytes: number | null;
     aiModelSparseAttention: boolean | null;
     aiModelMtp: boolean | null;
-    /** Percent of the guessed tokens that the model keeps, measured with 2 tokens ahead. */
-    aiModelMtpAcceptance: number | null;
-    aiModelMtpVramGb: number | null;
+    /** What most published tests say about it. Empty without a test. */
+    aiModelMtpAdvice: ("positive" | "mixed" | "negative")[] | null;
   } | null;
 };
 
@@ -53,8 +52,7 @@ export async function getAiModels(): Promise<AiModelEntry[]> {
                 aiModelCacheBytes
                 aiModelSparseAttention
                 aiModelMtp
-                aiModelMtpAcceptance
-                aiModelMtpVramGb
+                aiModelMtpAdvice
               }
             }
           }
