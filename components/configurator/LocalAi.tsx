@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Counts, Part } from "@/lib/configurator";
 import {
-  COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, ramBandwidth, suggest, type Mode, type Model,
+  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, ramBandwidth, suggest, type Mode, type Model,
 } from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
@@ -72,7 +72,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const [share, setShare] = useState(DEFAULTS.share);
   const [price, setPrice] = useState("0.18");
 
-  const vram = gpu?.vram ?? null;
+  const vram = gpu?.vram ? { ...gpu.vram, pace: cardPace(gpu.vram.architecture, gpu.vram.type) } : null;
   const stickSize = ram?.stick.capacity;
   // Only one processor counts for the speed: llama.cpp gains little from a second one without tuning.
   // https://github.com/ggml-org/llama.cpp/discussions/11733
@@ -188,8 +188,12 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
           <div id="ai-method" popover="auto" className={styles.method}>
             <h4>How this is estimated</h4>
             <p>
-              To write a token, the PC reads the whole model once. Speed is the memory bandwidth divided by the size of the
-              model, with 60% of the bandwidth reached in practice. It is an estimate for one user, not a benchmark.
+              To write a token, the PC reads the whole model once, so the speed mostly depends on the memory bandwidth.
+              {result.share > 0 && vram && ` This graphics card is counted at ${Math.round(vram.pace.efficiency * 100)}% of its bandwidth${vram.pace.dense && model.active === 1 ? `, plus ${vram.pace.dense} ms per layer` : ""}.`}
+              {result.share < 1 && " The RAM is counted at 60% of its bandwidth."}{" "}
+              These values come from tests published
+              for <a href="https://github.com/ggml-org/llama.cpp/discussions/15013" target="_blank" rel="noreferrer">NVIDIA</a> and <a href="https://github.com/ggml-org/llama.cpp/discussions/15021" target="_blank" rel="noreferrer">AMD</a> cards,
+              or are an average when a card has no close test. It is an estimate for one user, not a benchmark.
             </p>
             <p>
               The graphics card sets the speed in VRAM. In RAM, it is the slower of the processor and the sticks. The
@@ -208,9 +212,10 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
             {model.active < 1 && (
               <p>
                 This model is a mixture of experts: it only reads {Math.round(model.active * 100)}% of its weights for each
-                token, and takes about 0.1 ms per layer to choose its experts. In <a href="https://github.com/lifeidle/qwen4-35b-a3b-benchmarks" target="_blank" rel="noreferrer">published
-                tests</a>, recent NVIDIA cards are close to this estimate, but older cards and AMD cards can be about half
-                as fast.
+                token, and is counted with {result.share > 0 && vram ? vram.pace.experts : 0.1} ms per layer to choose its
+                experts. This time comes from <a href="https://github.com/lifeidle/qwen4-35b-a3b-benchmarks" target="_blank" rel="noreferrer">published
+                tests</a>, where it changes a lot with the software. Older NVIDIA cards and AMD cards have few of them, so
+                their speed is less certain.
               </p>
             )}
             {counts.gpu > 1 && (

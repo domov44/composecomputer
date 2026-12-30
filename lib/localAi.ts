@@ -3,7 +3,7 @@ import type { AiModelEntry } from "./requests/aiModel";
 /*
  * Speed of a local language model, for one user.
  * Writing one token reads the weights once, so the time per token is the size of the weights divided by the memory
- * bandwidth. When a model is split, the time spent in each memory adds up. A mixture of experts only reads its active
+ * bandwidth, plus a short fixed time per layer. When a model is split, the time spent in each memory adds up. A mixture of experts only reads its active
  * weights, but it also needs time to choose its experts.
  *
  * Writing one token also reads all the text kept in the context, so the model slows down as the context fills up. With
@@ -11,8 +11,41 @@ import type { AiModelEntry } from "./requests/aiModel";
  * experts (57% to 64% here): https://github.com/ggml-org/llama.cpp/tree/master/benches (DGX Spark and M2 Ultra).
  */
 
-/* Share of the theoretical bandwidth reached in practice. A rough average, to be tuned with real benchmarks. */
-const EFFICIENCY = 0.6;
+type Pace = {
+  /** Share of the theoretical bandwidth reached in practice. */
+  efficiency: number;
+  /** Milliseconds per layer that do not depend on the bandwidth, for a dense model and for a mixture of experts. */
+  dense: number;
+  experts: number;
+};
+/*
+ * RAM, and cards without a close test. A mixture of experts takes 0.1 ms per layer, the value closest to 24 published
+ * tests, most of them listed in https://github.com/lifeidle/qwen4-35b-a3b-benchmarks.
+ */
+const PACE: Pace = { efficiency: 0.6, dense: 0, experts: 0.1 };
+/*
+ * Pace of a graphics card, from its architecture and its memory. The first line that matches is used.
+ * Dense models: fitted on llama.cpp with Llama 2 7B (https://github.com/ggml-org/llama.cpp/discussions/15013 for NVIDIA,
+ * https://github.com/ggml-org/llama.cpp/discussions/15021 for AMD), and on Llama 3 8B and 70B, for NVIDIA cards since
+ * Ampere (https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference).
+ * Mixtures of experts: tests without speculative decoding of the list above. NVIDIA cards older than Ampere all take the
+ * value of a V100, the only one tested. AMD cards take 0.14 to 0.3 ms.
+ */
+const CARD_PACES: { architecture: RegExp; hbm?: boolean; pace: Pace }[] = [
+  { architecture: /ampere|ada lovelace|hopper|blackwell/i, hbm: true, pace: { efficiency: 0.7, dense: 0.08, experts: 0.11 } },
+  { architecture: /ampere|ada lovelace|hopper|blackwell/i, pace: { efficiency: 0.85, dense: 0.04, experts: 0.11 } },
+  { architecture: /turing/i, pace: { efficiency: 0.6, dense: 0, experts: 0.23 } },
+  { architecture: /volta/i, pace: { efficiency: 0.55, dense: 0, experts: 0.23 } },
+  // One card tested: the Tesla P100.
+  { architecture: /pascal/i, hbm: true, pace: { efficiency: 0.31, dense: 0, experts: 0.23 } },
+  { architecture: /pascal/i, pace: { efficiency: 0.7, dense: 0.1, experts: 0.23 } },
+  { architecture: /rdna|cdna|gcn/i, hbm: true, pace: { efficiency: 0.45, dense: 0.085, experts: 0.17 } },
+  { architecture: /rdna|cdna|gcn/i, pace: { efficiency: 0.6, dense: 0, experts: 0.17 } },
+];
+export const cardPace = (architecture?: string | null, memory?: string[] | null): Pace => {
+  const stacked = !!memory?.some((type) => /hbm/i.test(type));
+  return CARD_PACES.find((line) => line.architecture.test(architecture ?? "") && (line.hbm ?? stacked) === stacked)?.pace ?? PACE;
+};
 /* GB taken by the runtime in VRAM, and by the system in RAM. */
 const RESERVED = { vram: 1, ram: 4 };
 /* Watts for the rest of the PC: motherboard, drives, fans, losses. */
@@ -25,12 +58,6 @@ const BASE_WATTS = 50;
  * and without a switch was found.
  */
 const SYNC = { direct: 0.07, acrossProcessors: 0.155 };
-/*
- * Milliseconds that a mixture of experts takes to choose its experts, per layer. This is the value closest to 24
- * published tests, most of them listed in https://github.com/lifeidle/qwen4-35b-a3b-benchmarks. Recent NVIDIA cards take
- * 0.07 to 0.14 ms, but older and AMD cards 0.14 to 0.31 ms: a V100 writes 75 tokens/s with Qwen4 35B in Q4, 125 here.
- */
-const CHOOSING = 0.1;
 /*
  * Share of the context read again for each token by a model with sparse attention, which picks the passages it needs.
  * Measured with llama.cpp: 28% on an RTX 5090 with Qwen4 35B
@@ -121,7 +148,7 @@ export type Mode = "vram" | "split" | "ram";
 /** What the visitor starts with. */
 export const DEFAULTS: { precision: Precision; context: number; mode: Mode; share: number | null } =
   { precision: "q4", context: 8192, mode: "split", share: null };
-type Memory = { capacity: number; bandwidth: number };
+type Memory = { capacity: number; bandwidth: number; pace?: Pace };
 
 export type Estimate = {
   /** GB, weights and context together. */
@@ -174,14 +201,16 @@ export function estimate({ model, precision, context, mode, share, vram, cards =
   const used = mode === "vram" ? 1 : mode === "ram" ? 0 : Math.min(share ?? 1, maxShare);
 
   const inVram = needed * used, inRam = needed - inVram;
-  const choosing = model.active < 1 ? (model.layers * CHOOSING) / 1000 : 0;
-  // Seconds per token when `size` GB are read, for the share held by the cards and for the rest.
+  // Seconds per token to read `size` GB from a memory, or from the same memory on `team` cards.
+  const reading = (size: number, { bandwidth, pace = PACE }: Memory, team = 1) =>
+    size / (bandwidth * pace.efficiency * team) + (model.layers * (model.active < 1 ? pace.experts : pace.dense)) / 1000;
+  // The same, for the share held by the cards and for the rest.
   const onCards = (size: number, team: number) => {
     if (!used || !vram) return 0;
     const sync = team > 1 ? model.layers * (team <= linked ? SYNC.direct : SYNC.acrossProcessors) : 0;
-    return used * (size / (vram.bandwidth * EFFICIENCY * team) + choosing) + sync / 1000;
+    return used * reading(size, vram, team) + sync / 1000;
   };
-  const onRam = (size: number) => (used < 1 && ram ? (1 - used) * (size / (ram.bandwidth * EFFICIENCY) + choosing) : 0);
+  const onRam = (size: number) => (used < 1 && ram ? (1 - used) * reading(size, ram) : 0);
 
   // Cards that hold different layers take turns: they add memory, not speed.
   let gpuTime = onCards(read, 1), together = 1;

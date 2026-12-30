@@ -124,7 +124,9 @@ Les tokens/s sont des estimations calées sur des tests publiés. Avant de chang
 
 Plusieurs cartes graphiques n'accélèrent un modèle que s'il tient en entier dans leur VRAM. Le gain du switch PCIe est calculé à partir de tests publiés, aucun ne le mesure directement : ne le présente pas comme une mesure.
 
-Un modèle à experts prend aussi 0,1 ms par couche pour choisir ses experts. C'est juste sur les cartes NVIDIA récentes, mais les anciennes et les AMD peuvent aller presque deux fois moins vite : le site le dit dans son explication.
+Chaque carte graphique a son rythme (`CARD_PACES`) : la part de son débit qu'elle atteint, et un temps fixe par couche. Il est choisi avec l'architecture (`gpuArchitecture`) et le type de mémoire (`vramType`) de la fiche. Remplis ces deux champs : sans eux, ou sans test proche, le site compte 60 % du débit. La RAM garde aussi 60 %.
+
+Un modèle à experts prend plus de temps par couche, pour choisir ses experts. Les tests publiés sont rares pour les anciennes cartes NVIDIA et les AMD : le site le dit dans son explication.
 
 En RAM, la vitesse dépend du processeur : il lit une barrette par canal, donc des canaux vides le ralentissent. Avec deux barrettes par canal, le site compte la vitesse officielle, plus basse sur les Ryzen (`cpuMemorySpeedTwoPerChannelMts`). Remplis ce champ si le fabricant la donne : les manuels des cartes mères ASRock reprennent les valeurs d'AMD.
 
