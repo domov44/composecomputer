@@ -110,31 +110,6 @@ const SYNC = { direct: 0.07, acrossProcessors: 0.155 };
  * Spark with Mistral 5 Nano (https://dev.classmethod.jp/en/articles/dgx-spark-mistral-5-nano-first-touch/).
  */
 const SPARSE = 1 / 3;
-/*
- * Speed with multi-token prediction (MTP) divided by the speed without it, for a dense model and for a mixture of
- * experts: the model guesses 2 tokens ahead, then checks them in one pass. Medians of llama.cpp tests that ran both on
- * the same card.
- * Dense: 29 tests of Qwen3.8 27B (https://github.com/sudoingX/qwen38-mtp). Cards of one family go from 1.4 to 2.1.
- * Mixture of experts: 15 tests of Qwen4 35B A3B, from https://github.com/sudoingX/qwen4-35b-mtp,
- * https://github.com/lifeidle/qwen4-35b-a3b-benchmarks and the pages of unsloth and radeon-arena. Volta, Turing and
- * RDNA 4 have a single one.
- */
-const MTP_GAINS: { architecture: RegExp; dense?: number; experts?: number }[] = [
-  { architecture: /blackwell/i, dense: 1.95, experts: 1.25 },
-  { architecture: /ada lovelace/i, dense: 1.75, experts: 1.15 },
-  { architecture: /ampere/i, dense: 1.5, experts: 1.4 },
-  { architecture: /turing/i, experts: 1.35 },
-  { architecture: /volta/i, dense: 1.45, experts: 1.55 },
-  { architecture: /rdna 4/i, dense: 1.75, experts: 1.5 },
-  { architecture: /rdna 3/i, dense: 1.7, experts: 1.35 },
-];
-/*
- * Lowest gains above, for the other cards: every family gained. With other settings, an AMD MI210 (CDNA 2) and Tesla P40
- * cards (Pascal) also gained more than this with the dense model.
- */
-const MTP_LOWEST = { dense: 1.45, experts: 1.15 };
-/* Share of the guessed tokens that the model kept in these tests. */
-const MTP_TESTED_ACCEPTANCE = 0.8;
 /* Tokens per second from which a model writes faster than people read. */
 export const COMFORTABLE = 12;
 
@@ -161,13 +136,10 @@ export type Model = {
   cache: number;
   /** Share of the context read again for each token: 1, or less with sparse attention. */
   reread: number;
-  /** Multi-token prediction, or null for a model without it. */
-  mtp: {
-    /** Share of the guessed tokens that the model keeps, or null without a published test. */
-    acceptance: number | null;
-    /** GB of VRAM it takes. */
-    vram: number;
-  } | null;
+  /** Can guess several tokens ahead (multi-token prediction). Not counted in the speed, as the gain changes too much. */
+  mtp: boolean;
+  /** What most published tests of this model say about it, or null without a test. */
+  mtpAdvice: "positive" | "mixed" | "negative" | null;
   maxContext: number | null;
 };
 
@@ -196,9 +168,8 @@ export function toModels(entries: AiModelEntry[]): Model[] {
         layers,
         cache,
         reread: specs.aiModelSparseAttention ? SPARSE : 1,
-        mtp: specs.aiModelMtp
-          ? { acceptance: specs.aiModelMtpAcceptance ? specs.aiModelMtpAcceptance / 100 : null, vram: specs.aiModelMtpVramGb ?? 0 }
-          : null,
+        mtp: !!specs.aiModelMtp,
+        mtpAdvice: specs.aiModelMtpAdvice?.[0] ?? null,
         maxContext: specs.aiModelMaxContext || null,
       };
     })
@@ -227,10 +198,10 @@ export type Mode = "vram" | "split" | "ram";
 /** What the visitor starts with. */
 export const DEFAULTS: { precision: Precision; context: number; mode: Mode; share: number | null } =
   { precision: "q4", context: 8192, mode: "split", share: null };
-type Memory = { capacity: number; bandwidth: number; pace?: Pace; architecture?: string | null };
+type Memory = { capacity: number; bandwidth: number; pace?: Pace };
 
 export type Estimate = {
-  /** GB, weights and context together, with multi-token prediction when it is used. */
+  /** GB, weights and context together. */
   needed: number;
   inVram: number;
   inRam: number;
@@ -260,54 +231,19 @@ type Hardware = {
   otherWatts: number;
 };
 
-type Setup = {
+export function estimate({ model, precision, context, mode, share, vram, cards = 1, linked = 1, ram, gpuWatts, otherWatts }: {
   model: Model;
   precision: Precision;
   context: number;
   mode: Mode;
   /** Wanted share of the model in VRAM, or null for as much as possible. Only used by "split". */
   share: number | null;
-  /** Guess tokens ahead, when `mtpGain` knows the gain. */
-  mtp?: boolean;
-} & Hardware;
-
-/** Why the gain of multi-token prediction is unknown, or why it cannot run. */
-export type MtpProblem = "model" | "untested model" | "ram" | "shared" | "several cards" | "room";
-/** How many times faster the model writes. Not tested: no test with this family of cards, so the lowest gain. */
-export type MtpGain = { gain: number; tested: boolean };
-
-/** Gain of multi-token prediction, or why there is no answer. */
-export function mtpGain(setup: Setup): MtpGain | MtpProblem {
-  const { model, vram, cards = 1 } = setup;
-  if (!model.mtp) return "model";
-  if (!model.mtp.acceptance) return "untested model";
-  const { share, together, needed } = estimate({ ...setup, mtp: false });
-  const kind = model.active < 1 ? "experts" : "dense";
-  /*
-   * With experts in RAM, even the direction is unsure: a PC with an RTX 5060 Ti goes from 43 tokens/s to 51 with 1 token
-   * ahead, and to 31 with 3 (https://cyberq.tw/2026/12/04/qwen4-35b-a3b-real-world-test-16gb). One with an RTX 3060 goes
-   * from 68 to 108 (https://github.com/sudoingX/qwen4-35b-mtp).
-   */
-  if (!vram || share < 1) return vram && share > 0 && kind === "experts" ? "shared" : "ram";
-  const measured = MTP_GAINS.find(({ architecture }) => architecture.test(vram.architecture ?? ""))?.[kind];
-  // Two cards that work together gain as much as one with a dense model. No test was found with experts.
-  if (kind === "experts" && together > 1) return "several cards";
-  if (needed + model.mtp.vram > Math.max(0, vram.capacity - RESERVED.vram) * cards) return "room";
-  // Tokens written per pass: the one that is always right, and the guesses that are kept.
-  const kept = (1 + 2 * model.mtp.acceptance) / (1 + 2 * MTP_TESTED_ACCEPTANCE);
-  return { gain: (measured ?? MTP_LOWEST[kind]) * kept, tested: measured !== undefined };
-}
-
-export function estimate(setup: Setup): Estimate {
-  const { model, precision, context, mode, share, vram, cards = 1, linked = 1, ram, gpuWatts, otherWatts } = setup;
-  const found = setup.mtp ? mtpGain(setup) : null;
-  const boost = typeof found === "object" ? found : null;
-  const gain = boost?.gain ?? 1;
+} & Hardware): Estimate {
   const weights = model.sizes[precision];
   const read = weights * model.active;
   const cache = (model.cache * context) / 1e9;
   const readWhenFull = read + cache * model.reread;
-  const needed = weights + cache + (boost ? model.mtp!.vram : 0);
+  const needed = weights + cache;
   const cardFree = Math.max(0, (vram?.capacity ?? 0) - RESERVED.vram);
   const vramFree = cardFree * cards;
   const ramFree = Math.max(0, (ram?.capacity ?? 0) - RESERVED.ram);
@@ -343,8 +279,8 @@ export function estimate(setup: Setup): Estimate {
     needed, inVram, inRam, maxShare, share: used, together,
     holding: Math.max(together, cardFree ? Math.min(cards, Math.ceil(inVram / cardFree)) : 0),
     missing: { vram: Math.max(0, inVram - vramFree - 1e-9), ram: Math.max(0, inRam - ramFree) },
-    tokensPerSecond: time ? gain / time : 0,
-    tokensPerSecondWhenFull: timeWhenFull ? gain / timeWhenFull : 0,
+    tokensPerSecond: time ? 1 / time : 0,
+    tokensPerSecondWhenFull: timeWhenFull ? 1 / timeWhenFull : 0,
     // A card only draws full power while it is computing.
     watts: BASE_WATTS + otherWatts + (time ? gpuWatts * together * (gpuTime / time) : 0),
   };

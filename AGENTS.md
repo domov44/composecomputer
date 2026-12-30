@@ -84,8 +84,8 @@ Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille 
 | `aiModelLayers` | Les couches calculées pour chaque token. Une couche traversée deux fois compte double, ici et dans les paramètres actifs. |
 | `aiModelCacheBytes` | Octets gardés par token de contexte. À remplir quand certaines couches ne gardent pas tout le contexte, sinon remplis `aiModelKvHeads` et `aiModelHeadDim`. |
 | `aiModelSparseAttention` | À cocher si le modèle choisit les passages du contexte qu'il relit. |
-| `aiModelMtp` | À cocher si les poids officiels ont une partie MTP, qui devine plusieurs tokens d'avance (`mtp` ou `num_nextn_predict_layers` dans le `config.json`). Le site affiche « MTP available ». Un modèle d'aide publié à part, comme DFlash, ne compte pas. |
-| `aiModelMtpAcceptance`, `aiModelMtpVramGb` | Part des tokens devinés que le modèle garde (en %, avec 2 tokens d'avance), et VRAM prise en plus. Seulement des valeurs mesurées sur ce modèle : sans la première, la case MTP reste grisée. |
+| `aiModelMtp` | À cocher si les poids officiels ont une partie MTP, qui devine plusieurs tokens d'avance (`mtp` ou `num_nextn_predict_layers` dans le `config.json`). Un modèle d'aide publié à part, comme DFlash, ne compte pas. |
+| `aiModelMtpAdvice` | Ce que disent la plupart des tests publiés de ce modèle, avec et sans MTP sur la même machine : `positive`, `mixed` ou `negative`. Laisse vide sans test. Mets les mesures et leurs sources dans les notes. |
 | `aiModelMaxContext` | Le plus grand contexte validé par l'éditeur du modèle. Note le réglage qu'il demande, comme YaRN. |
 
 ## Ajouter quelque chose
@@ -136,7 +136,7 @@ En RAM, la vitesse dépend du processeur : il lit une barrette par canal, donc d
 
 Le grand chiffre des tokens/s vaut pour un contexte vide. Le site donne aussi la vitesse une fois le contexte plein, plus basse, car le PC relit le contexte à chaque token : en entier, ou un tiers avec `aiModelSparseAttention`.
 
-La case MTP multiplie la vitesse par un gain mesuré par famille de cartes (`MTP_GAINS`), différent pour un modèle dense et pour un modèle à experts. Une famille sans test prend le gain le plus bas (`MTP_LOWEST`), et le site écrit que c'est approximatif. La case est grisée, avec la raison, si le modèle n'a pas de test, ou si une partie du modèle est en RAM : là, les tests vont d'une perte à un gain.
+Le MTP n'est pas compté dans la vitesse : son gain change trop avec la carte, le texte et les réglages. La partie « Available optimizations » dit seulement s'il est disponible et s'il est conseillé pour ce modèle, sans condition sur la carte.
 
 Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui écrit plus vite qu'on ne lit sur ce PC (`suggest`).
 
