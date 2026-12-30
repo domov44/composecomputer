@@ -110,6 +110,12 @@ const SYNC = { direct: 0.07, acrossProcessors: 0.155 };
  * Spark with Mistral 5 Nano (https://dev.classmethod.jp/en/articles/dgx-spark-mistral-5-nano-first-touch/).
  */
 const SPARSE = 1 / 3;
+/*
+ * Size of the context in 8 bits (q8_0 in llama.cpp) divided by its size in 16 bits: 32 values take 34 bytes instead of
+ * 64. llama.cpp keeps it in 16 bits by default
+ * (https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md).
+ */
+const COMPACT = 34 / 64;
 /* Tokens per second from which a model writes faster than people read. */
 export const COMFORTABLE = 12;
 
@@ -231,14 +237,16 @@ type Hardware = {
   otherWatts: number;
 };
 
-export function estimate({ model, precision, context, mode, share, vram, cards = 1, linked = 1, ram, gpuWatts, otherWatts }: {
+type Setup = {
   model: Model;
   precision: Precision;
   context: number;
   mode: Mode;
   /** Wanted share of the model in VRAM, or null for as much as possible. Only used by "split". */
   share: number | null;
-} & Hardware): Estimate {
+} & Hardware;
+
+export function estimate({ model, precision, context, mode, share, vram, cards = 1, linked = 1, ram, gpuWatts, otherWatts }: Setup): Estimate {
   const weights = model.sizes[precision];
   const read = weights * model.active;
   const cache = (model.cache * context) / 1e9;
@@ -286,11 +294,32 @@ export function estimate({ model, precision, context, mode, share, vram, cards =
   };
 }
 
+const fits = ({ missing }: Estimate) => !missing.vram && !missing.ram;
+
+/**
+ * GB saved at most by a context in 8 bits, and what it changes: the model now fits, or now fits whole in VRAM. Null when
+ * it saves less than 1 GB and changes nothing.
+ */
+export function compactContext(setup: Setup): { saved: number; change: "fits" | "vram" | null } | null {
+  const { model } = setup;
+  const before = estimate(setup), after = estimate({ ...setup, model: { ...model, cache: model.cache * COMPACT } });
+  const saved = before.needed - after.needed;
+  const change = !fits(after) ? null : !fits(before) ? "fits" : before.share < 1 && after.share === 1 ? "vram" : null;
+  return saved >= 1 || (change && saved >= 0.1) ? { saved, change } : null;
+}
+
+/** A mixture of experts too big for the VRAM, but not for the VRAM and the RAM together. */
+export function expertsInRam(setup: Setup) {
+  if (setup.model.active === 1 || setup.mode === "ram") return false;
+  const split = estimate({ ...setup, mode: "split", share: null });
+  return split.share > 0 && split.share < 1 && fits(split);
+}
+
 /** The biggest model that writes faster than people read on this PC, or the smallest one. */
 export const suggest = (models: Model[], hardware: Hardware) =>
   models.findLast((model) => {
-    const { missing, tokensPerSecond } = estimate({ ...hardware, model, ...DEFAULTS });
-    return !missing.vram && !missing.ram && tokensPerSecond >= COMFORTABLE;
+    const result = estimate({ ...hardware, model, ...DEFAULTS });
+    return fits(result) && result.tokensPerSecond >= COMFORTABLE;
   }) ?? models[0];
 
 /** Electricity for a million generated tokens, in the currency of `pricePerKwh`. */

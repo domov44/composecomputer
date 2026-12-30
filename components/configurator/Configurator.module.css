@@ -1069,6 +1069,19 @@
   font-weight: 600;
 }
 
+.boosts ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boosts li {
+  display: grid;
+  gap: 4px;
+}
+
 .boosts strong {
   font-weight: 600;
 }
