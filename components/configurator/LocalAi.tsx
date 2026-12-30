@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Counts, Part } from "@/lib/configurator";
 import {
   cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, mtpGain, PRECISIONS, promptSpeed, ramBandwidth,
-  suggest, type Mode, type Model, type MtpProblem,
+  RESERVED, suggest, type Mode, type Model, type MtpProblem,
 } from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
@@ -22,9 +22,9 @@ const SPARSE_TEST = "https://dev.to/engine7/35b-into-a-32g-card-qwen4-35b-a3b-lo
 const MTP_TESTS = { dense: "https://github.com/sudoingX/qwen38-mtp", experts: "https://github.com/sudoingX/qwen4-35b-mtp" };
 const MTP_PROBLEMS: Record<MtpProblem, string> = {
   model: "This model does not have it",
-  "untested model": "No published test with this model yet",
-  ram: "Only counted when the whole model is in VRAM",
-  "untested card": "No published test with this kind of card and model yet",
+  "untested model": "No reliable published test with this model yet",
+  ram: "It may also help with RAM, but no published test is close enough to count it",
+  shared: "Not counted with a part of the model in RAM: tests go from slower to 60% faster",
   "several cards": "No published test with cards sharing this kind of model yet",
   room: "Not enough VRAM left for it",
 };
@@ -107,8 +107,11 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const contextFor = (item: Model) => contextsOf(item).findLast((size) => size <= wantedContext) ?? contextsOf(item)[0];
   const setup = (item: Model) => ({ ...hardware, model: item, precision, context: contextFor(item), mode, share, mtp: wantsMtp });
   const run = (item: Model) => estimate(setup(item));
-  const gain = mtpGain(setup(model));
-  const mtp = wantsMtp && typeof gain === "number";
+  const found = mtpGain(setup(model));
+  const boost = typeof found === "object" ? found : null;
+  const mtp = wantsMtp && boost !== null;
+  const mtpHint = typeof found === "string" ? MTP_PROBLEMS[found]
+    : `About ${percent(found.gain)}% faster${found.tested ? " on this card" : ". Rough estimate: no test with this kind of card"}`;
   const result = run(model);
   const summary = (item: Model) => {
     const { missing, tokensPerSecond, share: inVram } = run(item);
@@ -134,10 +137,15 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const kwh = Number(price.replace(",", "."));
   const cost = !problem && price.trim() && kwh >= 0 ? costPerMillion(result, kwh) : null;
 
+  const { missing } = result;
+  const fill = (name: string, size: number, capacity: number, over: boolean, reserved: number) => ({
+    // The model can be too big although it is under the capacity: a part is kept for the system.
+    text: `${name} ${gb(size)} of ${capacity} GB${over && size <= capacity ? ` (${reserved} GB kept for the system)` : ""}`, over,
+  });
   const used = [
-    vram && `VRAM ${gb(result.inVram)} of ${vram.capacity * counts.gpu} GB`,
-    memory && `RAM ${gb(result.inRam)} of ${memory.capacity} GB`,
-  ].filter(Boolean).join(", ");
+    vram && fill("VRAM", result.inVram, vram.capacity * counts.gpu, missing.vram > 0, RESERVED.vram * counts.gpu),
+    memory && fill("RAM", result.inRam, memory.capacity, missing.ram > 0, RESERVED.ram),
+  ].filter((item) => !!item);
 
   const reading = vram && result.share === 1 ? promptSpeed(model, vram) : null;
 
@@ -159,7 +167,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
             <input type="radio" name="ai-model" checked={item === model} onChange={() => setModelId(item.id)} />
             <span className={styles.name}>{item.name}</span>
             <small>{summary(item)}</small>
-            {item.mtp && <small>{wantsMtp && typeof mtpGain(setup(item)) === "number" ? "With MTP" : "MTP available"}</small>}
+            {item.mtp && <small>{wantsMtp && typeof mtpGain(setup(item)) === "object" ? "With MTP" : "MTP available"}</small>}
           </label>
         ))}
       </fieldset>
@@ -169,7 +177,9 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
         <Segments legend="Runs in" name="ai-mode" options={MODES} value={mode} onChange={setMode} />
 
         <div className={styles.field}>
-          <label htmlFor="ai-share">Model in VRAM: <output>{Math.floor(result.share * 100)}%</output></label>
+          <label htmlFor="ai-share">Model in VRAM: {vram && missing.vram > 0
+            ? <output className={styles.over}>{gb(missing.vram)} too big</output>
+            : <output>{Math.floor(result.share * 100)}%</output>}</label>
           <input id="ai-share" type="range" min={0} max={mode === "split" ? Math.floor(result.maxShare * 100) : 100} step={1}
             disabled={mode !== "split" || !vram} value={Math.floor(result.share * 100)}
             onChange={(event) => {
@@ -177,7 +187,11 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
               // At the end of the track, keep following the most that fits.
               setShare(value >= Math.floor(result.maxShare * 100) ? null : value / 100);
             }} />
-          <small>{used}</small>
+          <small>
+            {used.map(({ text, over }, index) => (
+              <Fragment key={text}>{index > 0 && ", "}<span className={over ? styles.over : undefined}>{text}</span></Fragment>
+            ))}
+          </small>
           {counts.gpu > 1 && result.share > 0 && <small>{teamwork}</small>}
         </div>
 
@@ -197,17 +211,19 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
           <small>{cost != null && `$${cost.toFixed(2)} per million tokens`}</small>
         </div>
 
-        <div className={`${styles.field} ${styles.wide}`}>
+      </div>
+
+      <section className={styles.boosts} aria-labelledby="ai-boosts">
+        <h4 id="ai-boosts">Available optimizations</h4>
+        <div className={styles.field}>
           <label className={styles.check}>
-            <input type="checkbox" checked={mtp} disabled={typeof gain !== "number"} aria-describedby="ai-mtp-hint"
+            <input type="checkbox" checked={mtp} disabled={!boost} aria-describedby="ai-mtp-hint"
               onChange={(event) => setMtp(event.target.checked)} />
             Guess tokens ahead (MTP)
           </label>
-          <small id="ai-mtp-hint">
-            {typeof gain === "number" ? `About ${percent(gain)}% faster on this card` : MTP_PROBLEMS[gain]}
-          </small>
+          <small id="ai-mtp-hint">{mtpHint}</small>
         </div>
-      </div>
+      </section>
 
       {sky && createPortal(
         <>
@@ -258,12 +274,13 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
             {model.mtp && (
               <p>
                 This model has MTP, or multi-token prediction: it guesses a few tokens ahead, then checks them all at once.
-                {typeof gain === "number"
-                  ? ` ${mtp ? "It is counted" : "Turned on, it would be counted"} as ${percent(gain)}% faster, and takes about ${gb(model.mtp.vram)} of VRAM.`
-                  : ` It is not counted here. ${MTP_PROBLEMS[gain]}.`}{" "}
-                The gain is the middle value
-                of <a href={model.active < 1 ? MTP_TESTS.experts : MTP_TESTS.dense} target="_blank" rel="noreferrer">published
-                tests</a> on cards of the same family. It is less certain than the rest: it changes with the text, the
+                {typeof found === "object"
+                  ? ` ${mtp ? "It is counted" : "Turned on, it would be counted"} as ${percent(found.gain)}% faster, and takes about ${gb(model.mtp.vram)} of VRAM.`
+                  : ` It is not counted here. ${MTP_PROBLEMS[found]}.`}{" "}
+                {boost && !boost.tested
+                  ? "No test was found with this kind of card, so this is the lowest gain of all the families"
+                  : "The gain is the middle value for cards of the same family"} in <a href={model.active < 1 ? MTP_TESTS.experts : MTP_TESTS.dense} target="_blank" rel="noreferrer">published
+                tests</a>. It is less certain than the rest: it changes with the text, the
                 software and the settings, and is higher for code than for prose.
               </p>
             )}
