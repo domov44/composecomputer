@@ -136,7 +136,12 @@ En RAM, la vitesse dépend du processeur : il lit une barrette par canal, donc d
 
 Le grand chiffre des tokens/s vaut pour un contexte vide. Le site donne aussi la vitesse une fois le contexte plein, plus basse, car le PC relit le contexte à chaque token : en entier, ou un tiers avec `aiModelSparseAttention`.
 
-Le MTP n'est pas compté dans la vitesse : son gain change trop avec la carte, le texte et les réglages. La partie « Available optimizations » dit seulement s'il est disponible et s'il est conseillé pour ce modèle, sans condition sur la carte.
+La partie « Available optimizations » donne de simples conseils, qui ne changent pas la vitesse affichée :
+
+- **MTP** : si le modèle l'a, avec l'avis de sa fiche, sans condition sur la carte. Son gain change trop avec la carte, le texte et les réglages pour être compté.
+- **Contexte compressé** (`compactContext`) : en 8 bits au lieu de 16, s'il libère au moins 1 Go ou s'il fait rentrer le modèle. `aiModelCacheBytes` se saisit donc toujours en 16 bits.
+- **Experts en RAM** (`expertsInRam`) : si un modèle à experts dépasse la VRAM, mais tient avec la RAM.
+- **Profil XMP ou EXPO** : si une partie du modèle est en RAM et si la fiche de la barrette a `ramXmp` ou `ramExpo`.
 
 Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui écrit plus vite qu'on ne lit sur ce PC (`suggest`).
 

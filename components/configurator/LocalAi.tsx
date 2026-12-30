@@ -4,8 +4,8 @@ import { Fragment, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Counts, Part } from "@/lib/configurator";
 import {
-  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, promptSpeed, ramBandwidth,
-  RESERVED, suggest, type Mode, type Model,
+  cardPace, COMFORTABLE, compactContext, contextsOf, costPerMillion, DEFAULTS, estimate, expertsInRam, PRECISIONS,
+  promptSpeed, ramBandwidth, RESERVED, suggest, type Mode, type Model,
 } from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
@@ -25,6 +25,10 @@ const MTP_ADVICE = {
   negative: "Not recommended: most published tests of this model write slower with it.",
   untested: "Worth a try: no published test of this model was found.",
 };
+
+const COMPACT_CHANGE = { fits: " Enough for this model to fit.", vram: " Enough to hold the whole model in VRAM, which is faster." };
+/** Quality with the context in 8 bits. */
+const COMPACT_TEST = "https://localbench.substack.com/p/kv-cache-quantization-benchmark";
 
 /** About 500 words a page, and 4 tokens for 3 words. */
 const FIVE_PAGES = 3333;
@@ -98,7 +102,8 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const model = models.find(({ id }) => id === modelId) ?? suggest(models, hardware);
   const contexts = contextsOf(model);
   const contextFor = (item: Model) => contextsOf(item).findLast((size) => size <= wantedContext) ?? contextsOf(item)[0];
-  const run = (item: Model) => estimate({ ...hardware, model: item, precision, context: contextFor(item), mode, share });
+  const setup = (item: Model) => ({ ...hardware, model: item, precision, context: contextFor(item), mode, share });
+  const run = (item: Model) => estimate(setup(item));
   const result = run(model);
   const summary = (item: Model) => {
     const { missing, tokensPerSecond, share: inVram } = run(item);
@@ -135,6 +140,27 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   ].filter((item) => !!item);
 
   const reading = vram && result.share === 1 ? promptSpeed(model, vram) : null;
+
+  const compact = compactContext(setup(model));
+  const profiles = [ram?.facts.xmp && "XMP", ram?.facts.expo && "EXPO"].filter(Boolean).join(" or ");
+  const boosts = [
+    model.mtp && {
+      name: "MTP", what: "to guess a few tokens ahead",
+      advice: `${MTP_ADVICE[model.mtpAdvice ?? "untested"]} It is a setting of the software, and is not counted in the speed.`,
+    },
+    compact && {
+      name: "Compressed context", what: "in 8 bits instead of 16",
+      advice: `${compact.change ? "Recommended" : "Worth a try"}: takes up to ${gb(compact.saved)} less memory.${compact.change ? COMPACT_CHANGE[compact.change] : ""} The answers can lose a little quality, depending on the model.`,
+    },
+    expertsInRam(setup(model)) && {
+      name: "Experts in RAM", what: "and the rest in VRAM",
+      advice: "Recommended: the graphics card keeps the parts that every token needs. Recent versions of llama.cpp do it on their own.",
+    },
+    profiles && memory && result.share < 1 && !missing.ram && {
+      name: `${profiles} profile`, what: "for faster memory",
+      advice: `Recommended: turn it on in the BIOS of the motherboard. Without it, the memory often runs below its ${ram?.stick.speed ? `${ram.stick.speed} MT/s` : "rated speed"}.`,
+    },
+  ].filter((item) => !!item);
 
   const { together } = result;
   let teamwork = "The graphics cards take turns: they add memory, not speed.";
@@ -199,11 +225,17 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
 
       </div>
 
-      {model.mtp && (
+      {boosts.length > 0 && (
         <section className={styles.boosts} aria-labelledby="ai-boosts">
           <h4 id="ai-boosts">Available optimizations</h4>
-          <p><strong>MTP</strong>, to guess a few tokens ahead</p>
-          <small>{MTP_ADVICE[model.mtpAdvice ?? "untested"]} It is a setting of the software, and is not counted in the speed.</small>
+          <ul>
+            {boosts.map(({ name, what, advice }) => (
+              <li key={name}>
+                <p><strong>{name}</strong>, {what}</p>
+                <small>{advice}</small>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -258,6 +290,13 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
                 This model has MTP, or multi-token prediction: it guesses a few tokens ahead, then checks them all at once.
                 The gain is not counted here, as it changes with the graphics card, the text and the settings. It is often
                 higher for code than for prose, and can turn into a loss when a part of the model is in RAM.
+              </p>
+            )}
+            {compact && (
+              <p>
+                The context is counted in 16 bits, the usual setting. In 8 bits, it takes about half of the memory. In
+                a <a href={COMPACT_TEST} target="_blank" rel="noreferrer">published test</a>, this changed the answers of
+                Qwen3.6 very little, and those of Gemma 4 more. Not every software can do it with every model.
               </p>
             )}
             {counts.gpu > 1 && (
