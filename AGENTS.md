@@ -136,7 +136,7 @@ En RAM, la vitesse dépend du processeur : il lit une barrette par canal, donc d
 
 Le grand chiffre des tokens/s vaut pour un contexte vide. Le site donne aussi la vitesse une fois le contexte plein, plus basse, car le PC relit le contexte à chaque token : en entier, ou un tiers avec `aiModelSparseAttention`.
 
-La case MTP multiplie la vitesse par un gain mesuré par famille de cartes (`MTP_GAINS`), différent pour un modèle dense et pour un modèle à experts. Elle est grisée, avec la raison, si le modèle ou la famille n'a pas de test, ou si une partie du modèle est en RAM. N'étends pas un gain à une famille jamais testée.
+La case MTP multiplie la vitesse par un gain mesuré par famille de cartes (`MTP_GAINS`), différent pour un modèle dense et pour un modèle à experts. Une famille sans test prend le gain le plus bas (`MTP_LOWEST`), et le site écrit que c'est approximatif. La case est grisée, avec la raison, si le modèle n'a pas de test, ou si une partie du modèle est en RAM : là, les tests vont d'une perte à un gain.
 
 Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui écrit plus vite qu'on ne lit sur ce PC (`suggest`).
 
