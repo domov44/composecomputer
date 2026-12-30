@@ -84,6 +84,8 @@ Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille 
 | `aiModelLayers` | Les couches calculées pour chaque token. Une couche traversée deux fois compte double, ici et dans les paramètres actifs. |
 | `aiModelCacheBytes` | Octets gardés par token de contexte. À remplir quand certaines couches ne gardent pas tout le contexte, sinon remplis `aiModelKvHeads` et `aiModelHeadDim`. |
 | `aiModelSparseAttention` | À cocher si le modèle choisit les passages du contexte qu'il relit. |
+| `aiModelMtp` | À cocher si les poids officiels ont une partie MTP, qui devine plusieurs tokens d'avance (`mtp` ou `num_nextn_predict_layers` dans le `config.json`). Le site affiche « MTP available ». Un modèle d'aide publié à part, comme DFlash, ne compte pas. |
+| `aiModelMtpAcceptance`, `aiModelMtpVramGb` | Part des tokens devinés que le modèle garde (en %, avec 2 tokens d'avance), et VRAM prise en plus. Seulement des valeurs mesurées sur ce modèle : sans la première, la case MTP reste grisée. |
 | `aiModelMaxContext` | Le plus grand contexte validé par l'éditeur du modèle. Note le réglage qu'il demande, comme YaRN. |
 
 ## Ajouter quelque chose
@@ -133,6 +135,8 @@ Le temps de lecture d'un texte dépend de la puissance de calcul : `shaderUnits`
 En RAM, la vitesse dépend du processeur : il lit une barrette par canal, donc des canaux vides le ralentissent. Avec deux barrettes par canal, le site compte la vitesse officielle, plus basse sur les Ryzen (`cpuMemorySpeedTwoPerChannelMts`). Remplis ce champ si le fabricant la donne : les manuels des cartes mères ASRock reprennent les valeurs d'AMD.
 
 Le grand chiffre des tokens/s vaut pour un contexte vide. Le site donne aussi la vitesse une fois le contexte plein, plus basse, car le PC relit le contexte à chaque token : en entier, ou un tiers avec `aiModelSparseAttention`.
+
+La case MTP multiplie la vitesse par un gain mesuré par famille de cartes (`MTP_GAINS`), différent pour un modèle dense et pour un modèle à experts. Elle est grisée, avec la raison, si le modèle ou la famille n'a pas de test, ou si une partie du modèle est en RAM. N'étends pas un gain à une famille jamais testée.
 
 Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui écrit plus vite qu'on ne lit sur ce PC (`suggest`).
 

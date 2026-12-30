@@ -18,6 +18,10 @@ export type AiModelEntry = {
     /** Bytes kept per token of context, for models that do not keep it in every layer. */
     aiModelCacheBytes: number | null;
     aiModelSparseAttention: boolean | null;
+    aiModelMtp: boolean | null;
+    /** Percent of the guessed tokens that the model keeps, measured with 2 tokens ahead. */
+    aiModelMtpAcceptance: number | null;
+    aiModelMtpVramGb: number | null;
   } | null;
 };
 
@@ -48,6 +52,9 @@ export async function getAiModels(): Promise<AiModelEntry[]> {
                 aiModelHeadDim
                 aiModelCacheBytes
                 aiModelSparseAttention
+                aiModelMtp
+                aiModelMtpAcceptance
+                aiModelMtpVramGb
               }
             }
           }
