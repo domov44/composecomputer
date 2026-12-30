@@ -1034,27 +1034,6 @@
   grid-column: 1 / -1;
 }
 
-.field > .check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  cursor: pointer;
-}
-
-.field > .check:has(:disabled) {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.check input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: #ffdf9a;
-  cursor: inherit;
-}
-
 .field > label,
 .segments legend {
   padding: 0;
@@ -1085,8 +1064,12 @@
 }
 
 .boosts h4 {
-  margin: 0;
+  margin: 0 0 4px;
   font-size: 17px;
+  font-weight: 600;
+}
+
+.boosts strong {
   font-weight: 600;
 }
 
