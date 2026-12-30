@@ -4,8 +4,8 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Counts, Part } from "@/lib/configurator";
 import {
-  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, promptSpeed, ramBandwidth, suggest,
-  type Mode, type Model,
+  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, mtpGain, PRECISIONS, promptSpeed, ramBandwidth,
+  suggest, type Mode, type Model, type MtpProblem,
 } from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
@@ -18,6 +18,16 @@ const MODES: { id: Mode; name: string; hint: string }[] = [
 /** Speed measured with llama.cpp as the context fills up. */
 const FULL_TEST = "https://github.com/ggml-org/llama.cpp/tree/master/benches";
 const SPARSE_TEST = "https://dev.to/engine7/35b-into-a-32g-card-qwen4-35b-a3b-local-deployment-on-rtx-5090-197-tokenss-3enn";
+/** With and without multi-token prediction on the same cards, for a dense model and for a mixture of experts. */
+const MTP_TESTS = { dense: "https://github.com/sudoingX/qwen38-mtp", experts: "https://github.com/sudoingX/qwen4-35b-mtp" };
+const MTP_PROBLEMS: Record<MtpProblem, string> = {
+  model: "This model does not have it",
+  "untested model": "No published test with this model yet",
+  ram: "Only counted when the whole model is in VRAM",
+  "untested card": "No published test with this kind of card and model yet",
+  "several cards": "No published test with cards sharing this kind of model yet",
+  room: "Not enough VRAM left for it",
+};
 
 /** About 500 words a page, and 4 tokens for 3 words. */
 const FIVE_PAGES = 3333;
@@ -25,6 +35,9 @@ const seconds = (value: number) => (value < 1 ? "under 1 s" : `~${Math.round(val
 
 const gb = (value: number) => `${value.toFixed(value >= 0.05 && value < 10 ? 1 : 0)} GB`;
 const speed = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
+
+/** Gain rounded to 5%, as the tests are too far apart for more. */
+const percent = (gain: number) => Math.round((gain - 1) * 20) * 5;
 
 /** What the speed feels like. People read about 5 tokens per second. */
 const feel = (value: number) =>
@@ -75,6 +88,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const [wantedContext, setContext] = useState(DEFAULTS.context);
   const [mode, setMode] = useState(DEFAULTS.mode);
   const [share, setShare] = useState(DEFAULTS.share);
+  const [wantsMtp, setMtp] = useState(false);
   const [price, setPrice] = useState("0.18");
 
   const vram = gpu?.vram ? { ...gpu.vram, pace: cardPace(gpu.vram.architecture, gpu.vram.type) } : null;
@@ -91,7 +105,10 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const model = models.find(({ id }) => id === modelId) ?? suggest(models, hardware);
   const contexts = contextsOf(model);
   const contextFor = (item: Model) => contextsOf(item).findLast((size) => size <= wantedContext) ?? contextsOf(item)[0];
-  const run = (item: Model) => estimate({ ...hardware, model: item, precision, context: contextFor(item), mode, share });
+  const setup = (item: Model) => ({ ...hardware, model: item, precision, context: contextFor(item), mode, share, mtp: wantsMtp });
+  const run = (item: Model) => estimate(setup(item));
+  const gain = mtpGain(setup(model));
+  const mtp = wantsMtp && typeof gain === "number";
   const result = run(model);
   const summary = (item: Model) => {
     const { missing, tokensPerSecond, share: inVram } = run(item);
@@ -142,6 +159,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
             <input type="radio" name="ai-model" checked={item === model} onChange={() => setModelId(item.id)} />
             <span className={styles.name}>{item.name}</span>
             <small>{summary(item)}</small>
+            {item.mtp && <small>{wantsMtp && typeof mtpGain(setup(item)) === "number" ? "With MTP" : "MTP available"}</small>}
           </label>
         ))}
       </fieldset>
@@ -177,6 +195,17 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
           <label htmlFor="ai-price">Power, $ per kWh</label>
           <input id="ai-price" type="text" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} />
           <small>{cost != null && `$${cost.toFixed(2)} per million tokens`}</small>
+        </div>
+
+        <div className={`${styles.field} ${styles.wide}`}>
+          <label className={styles.check}>
+            <input type="checkbox" checked={mtp} disabled={typeof gain !== "number"} aria-describedby="ai-mtp-hint"
+              onChange={(event) => setMtp(event.target.checked)} />
+            Guess tokens ahead (MTP)
+          </label>
+          <small id="ai-mtp-hint">
+            {typeof gain === "number" ? `About ${percent(gain)}% faster on this card` : MTP_PROBLEMS[gain]}
+          </small>
         </div>
       </div>
 
@@ -224,6 +253,18 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
                 experts. This time comes from <a href="https://github.com/lifeidle/qwen4-35b-a3b-benchmarks" target="_blank" rel="noreferrer">published
                 tests</a>, where it changes a lot with the software. Older NVIDIA cards and AMD cards have few of them, so
                 their speed is less certain.
+              </p>
+            )}
+            {model.mtp && (
+              <p>
+                This model has MTP, or multi-token prediction: it guesses a few tokens ahead, then checks them all at once.
+                {typeof gain === "number"
+                  ? ` ${mtp ? "It is counted" : "Turned on, it would be counted"} as ${percent(gain)}% faster, and takes about ${gb(model.mtp.vram)} of VRAM.`
+                  : ` It is not counted here. ${MTP_PROBLEMS[gain]}.`}{" "}
+                The gain is the middle value
+                of <a href={model.active < 1 ? MTP_TESTS.experts : MTP_TESTS.dense} target="_blank" rel="noreferrer">published
+                tests</a> on cards of the same family. It is less certain than the rest: it changes with the text, the
+                software and the settings, and is higher for code than for prose.
               </p>
             )}
             {counts.gpu > 1 && (
