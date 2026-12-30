@@ -16,7 +16,7 @@ const REQUIRED = {
   motherboard: [["plug"], ["slot_cpu", "slot_cpu_1"], ["slot_ram_1"], ["slot_ram_2"]],
   cpu: [["plug"], ["plug_pin_1"]], ram: [["plug"]], gpu: [["plug"]], psu: [["plug"]], "pcie-switch": [["plug"]],
 };
-const ROTATIONS = { slot_motherboard: [0.5, -0.5, 0.5, 0.5], slot_cpu: [-H, 0, 0, H], slot_ram: [0, -H, 0, H] };
+const ROTATIONS = { slot_motherboard: [0.5, -0.5, 0.5, 0.5], slot_psu: [0, 0, 1, 0], slot_cpu: [-H, 0, 0, H], slot_ram: [0, -H, 0, H] };
 const rotationOf = (name) => (name.endsWith("_pin_1") ? undefined : ROTATIONS[name.replace(/_\d+$/, "")]);
 const isAnchor = (name) => Object.values(TYPES).some((pattern) => pattern.test(name ?? ""));
 /** Un serveur a sa carte mère à plat : les rotations de la convention des tours ne s'y appliquent pas. */
