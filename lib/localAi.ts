@@ -46,6 +46,51 @@ export const cardPace = (architecture?: string | null, memory?: string[] | null)
   const stacked = !!memory?.some((type) => /hbm/i.test(type));
   return CARD_PACES.find((line) => line.architecture.test(architecture ?? "") && (line.hbm ?? stacked) === stacked)?.pace ?? PACE;
 };
+/*
+ * Tokens of a prompt read per second with Llama 2 7B, for each FP32 teraflop of a card: 2 x shader units x boost clock.
+ * Reading a prompt depends on the computing power, not on the bandwidth. Averages of the llama.cpp tests above, whose
+ * cards are mostly within 25%. Tensor Cores are why Turing cards read twice as fast as Pascal ones at equal power, and
+ * why the TU116 and TU117 chips, which have none, are so slow. A card that matches no line has no estimate.
+ */
+const PROMPT_PACES: { chip: RegExp; hbm?: boolean; pace: number }[] = [
+  { chip: /ampere/i, hbm: true, pace: 255 },
+  { chip: /ampere|ada lovelace|hopper|blackwell/i, pace: 145 },
+  { chip: /turing.*tu11/i, pace: 30 },
+  { chip: /turing/i, pace: 190 },
+  { chip: /volta/i, pace: 185 },
+  { chip: /pascal/i, pace: 92 },
+  { chip: /rdna 4/i, pace: 150 },
+  { chip: /rdna 3/i, pace: 100 },
+  { chip: /rdna 2/i, pace: 80 },
+  { chip: /rdna 1/i, pace: 36 },
+  { chip: /cdna [12]/i, pace: 114 },
+  { chip: /cdna 3/i, pace: 140 },
+  { chip: /gcn 5\.1/i, pace: 83 },
+  { chip: /gcn 5\.0/i, pace: 25 },
+];
+/*
+ * A mixture of experts reads a prompt at about half of the speed that its active weights would give: 0.4 to 0.8 with
+ * five models on a DGX Spark and an M2 Ultra (https://github.com/ggml-org/llama.cpp/tree/master/benches).
+ */
+const PROMPT_EXPERTS = 0.5;
+export type Chip = {
+  architecture: string | null;
+  codename: string | null;
+  /** Memory types. */
+  type: string[] | null;
+  shaders: number | null;
+  /** MHz */
+  boost: number | null;
+};
+/** Tokens of a prompt read per second when the whole model is in VRAM, or null when no test is close to the card. */
+export function promptSpeed(model: Model, { architecture, codename, type, shaders, boost }: Chip) {
+  const line = PROMPT_PACES.find(({ chip, hbm }) =>
+    chip.test(`${architecture ?? ""} ${codename ?? ""}`) && (!hbm || type?.some((name) => /hbm/i.test(name))));
+  if (!line || !shaders || !boost) return null;
+  const teraflops = (2 * shaders * boost) / 1e6;
+  return (line.pace * teraflops * 7 * (model.active < 1 ? PROMPT_EXPERTS : 1)) / (model.billions * model.active);
+}
+
 /* GB taken by the runtime in VRAM, and by the system in RAM. */
 const RESERVED = { vram: 1, ram: 4 };
 /* Watts for the rest of the PC: motherboard, drives, fans, losses. */
@@ -79,6 +124,8 @@ export type Precision = (typeof PRECISIONS)[number]["id"];
 export type Model = {
   id: string;
   name: string;
+  /** Weights, in billions. */
+  billions: number;
   /** Size of the weights in GB, per precision. */
   sizes: Record<Precision, number>;
   /** Share of the weights read for each token: 1, or less for a mixture of experts. */
@@ -109,21 +156,18 @@ export function toModels(entries: AiModelEntry[]): Model[] {
       ) as Model["sizes"];
 
       return {
+        id: slug,
+        name: title,
         billions,
-        model: {
-          id: slug,
-          name: title,
-          sizes,
-          active: experts ? Math.min(1, specs.aiModelActiveParametersB! / billions) : 1,
-          layers,
-          cache,
-          reread: specs.aiModelSparseAttention ? SPARSE : 1,
-          maxContext: specs.aiModelMaxContext || null,
-        },
+        sizes,
+        active: experts ? Math.min(1, specs.aiModelActiveParametersB! / billions) : 1,
+        layers,
+        cache,
+        reread: specs.aiModelSparseAttention ? SPARSE : 1,
+        maxContext: specs.aiModelMaxContext || null,
       };
     })
-    .sort((a, b) => a.billions - b.billions)
-    .map(({ model }) => model);
+    .sort((a, b) => a.billions - b.billions);
 }
 
 /** Context sizes to choose from, in tokens: each one doubles, up to the most the model accepts. */

@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Counts, Part } from "@/lib/configurator";
 import {
-  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, ramBandwidth, suggest, type Mode, type Model,
+  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, promptSpeed, ramBandwidth, suggest,
+  type Mode, type Model,
 } from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
@@ -17,6 +18,10 @@ const MODES: { id: Mode; name: string; hint: string }[] = [
 /** Speed measured with llama.cpp as the context fills up. */
 const FULL_TEST = "https://github.com/ggml-org/llama.cpp/tree/master/benches";
 const SPARSE_TEST = "https://dev.to/engine7/35b-into-a-32g-card-qwen4-35b-a3b-local-deployment-on-rtx-5090-197-tokenss-3enn";
+
+/** About 500 words a page, and 4 tokens for 3 words. */
+const FIVE_PAGES = 3333;
+const seconds = (value: number) => (value < 1 ? "under 1 s" : `~${Math.round(value)} s`);
 
 const gb = (value: number) => `${value.toFixed(value >= 0.05 && value < 10 ? 1 : 0)} GB`;
 const speed = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
@@ -117,6 +122,8 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
     memory && `RAM ${gb(result.inRam)} of ${memory.capacity} GB`,
   ].filter(Boolean).join(", ");
 
+  const reading = vram && result.share === 1 ? promptSpeed(model, vram) : null;
+
   const { together } = result;
   let teamwork = "The graphics cards take turns: they add memory, not speed.";
   if (together > 1) {
@@ -163,6 +170,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
           </select>
           <small>Text it can keep in mind</small>
           {!problem && <small>~{speed(result.tokensPerSecondWhenFull)} tokens/s once full</small>}
+          {!problem && reading && <small>5 pages read in {seconds(FIVE_PAGES / reading)}</small>}
         </div>
 
         <div className={styles.field}>
@@ -230,7 +238,13 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
               </p>
             )}
             {counts.cpu > 1 && <p>A second processor adds room for memory. Its bandwidth is not counted: without tuning, it brings little speed.</p>}
-            <p>1 GB of VRAM per graphics card and 4 GB of RAM are kept for the system. Reading a long prompt takes extra time.</p>
+            <p>1 GB of VRAM per graphics card and 4 GB of RAM are kept for the system.</p>
+            <p>
+              Before it answers, the PC reads your text, which mostly depends on the computing power of the graphics card.
+              {reading
+                ? ` This one should read about ${Number(reading.toPrecision(2)).toLocaleString("en")} tokens per second, and slow down with very long texts.`
+                : " This time is only estimated when the whole model is in VRAM, on a card close to a published test."}
+            </p>
             <button type="button" className={styles.primary} popoverTarget="ai-method" popoverTargetAction="hide">Close</button>
           </div>
         </>,
