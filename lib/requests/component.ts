@@ -139,6 +139,11 @@ export type BuildComponent = {
     recommendedPsuW: number | null;
     vramCapacityGb: number | null;
     memoryBandwidthGbs: number | null;
+    gpuArchitecture: string | null;
+    gpuCodename: string | null;
+    shaderUnits: number | null;
+    gpuBoostFrequencyMhz: number | null;
+    vramType: string[] | null;
   } | null;
   componentRam: {
     ramMemoryType: string[] | null;
@@ -202,7 +207,7 @@ export async function getBuildComponents(): Promise<BuildComponent[]> {
               componentMotherboard { motherboardSocket motherboardSocketCount motherboardFormFactor motherboardMemoryType
                 motherboardDimmCount motherboardMemoryMaxGb motherboardEccUnbuffered motherboardEccRegistered motherboardPcieX16Count
               }
-              componentGpu { gpuCoolingType gpuSlotWidth gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs }
+              componentGpu { gpuCoolingType gpuSlotWidth gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs gpuArchitecture gpuCodename vramType shaderUnits gpuBoostFrequencyMhz }
               componentRam { ramMemoryType ramFormFactor ramModuleCapacityGb ramSpeedMts ramCasLatency ramXmp ramExpo }
               componentCase { caseType caseHeightMm caseMotherboardFormFactors caseMaxGpuLengthMm caseMaxGpuSlots casePsuFormFactors casePsuCount caseMaxPsuLengthMm }
               componentPcieSwitch { pcieSwitchPcieVersion pcieSwitchGpuPorts pcieSwitchMotherboardFormFactors pcieSwitchPowerW }
