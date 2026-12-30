@@ -1,4 +1,5 @@
 import type { Facts } from "./compatibility";
+import type { Chip } from "./localAi";
 import type { BuildComponent } from "./requests/component";
 
 /** Parts that can be fitted more than once. */
@@ -22,7 +23,7 @@ export type Part = {
   rack: boolean;
   watts: number | null;
   /** GB and GB/s. */
-  vram: { capacity: number; bandwidth: number } | null;
+  vram: ({ capacity: number; bandwidth: number } & Chip) | null;
   /** RAM bandwidth of a processor in GB/s, all channels in use, and its limit in MT/s with two sticks per channel. */
   memoryBandwidth: { total: number; channels: number; twoPerChannel: number | null } | null;
   /** One memory stick: size in GB, speed in MT/s. */
@@ -134,7 +135,11 @@ function toPart(component: BuildComponent): Part {
     rack: Boolean(enclosure?.caseType?.includes("Rackmount")),
     watts: watts ?? null,
     vram: gpu?.vramCapacityGb && gpu.memoryBandwidthGbs
-      ? { capacity: gpu.vramCapacityGb, bandwidth: gpu.memoryBandwidthGbs }
+      ? {
+        capacity: gpu.vramCapacityGb, bandwidth: gpu.memoryBandwidthGbs,
+        architecture: gpu.gpuArchitecture ?? null, codename: gpu.gpuCodename ?? null, type: gpu.vramType ?? null,
+        shaders: gpu.shaderUnits || null, boost: gpu.gpuBoostFrequencyMhz || null,
+      }
       : null,
     memoryBandwidth: cpu?.cpuMemoryBandwidthGbs
       ? { total: cpu.cpuMemoryBandwidthGbs, channels: cpu.cpuMemoryChannels || 2, twoPerChannel: cpu.cpuMemorySpeedTwoPerChannelMts || null }

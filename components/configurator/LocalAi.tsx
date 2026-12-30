@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Counts, Part } from "@/lib/configurator";
 import {
-  COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, ramBandwidth, suggest, type Mode, type Model,
+  cardPace, COMFORTABLE, contextsOf, costPerMillion, DEFAULTS, estimate, PRECISIONS, promptSpeed, ramBandwidth, suggest,
+  type Mode, type Model,
 } from "@/lib/localAi";
 import styles from "./Configurator.module.css";
 
@@ -17,6 +18,10 @@ const MODES: { id: Mode; name: string; hint: string }[] = [
 /** Speed measured with llama.cpp as the context fills up. */
 const FULL_TEST = "https://github.com/ggml-org/llama.cpp/tree/master/benches";
 const SPARSE_TEST = "https://dev.to/engine7/35b-into-a-32g-card-qwen4-35b-a3b-local-deployment-on-rtx-5090-197-tokenss-3enn";
+
+/** About 500 words a page, and 4 tokens for 3 words. */
+const FIVE_PAGES = 3333;
+const seconds = (value: number) => (value < 1 ? "under 1 s" : `~${Math.round(value)} s`);
 
 const gb = (value: number) => `${value.toFixed(value >= 0.05 && value < 10 ? 1 : 0)} GB`;
 const speed = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
@@ -72,7 +77,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const [share, setShare] = useState(DEFAULTS.share);
   const [price, setPrice] = useState("0.18");
 
-  const vram = gpu?.vram ?? null;
+  const vram = gpu?.vram ? { ...gpu.vram, pace: cardPace(gpu.vram.architecture, gpu.vram.type) } : null;
   const stickSize = ram?.stick.capacity;
   // Only one processor counts for the speed: llama.cpp gains little from a second one without tuning.
   // https://github.com/ggml-org/llama.cpp/discussions/11733
@@ -116,6 +121,8 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
     vram && `VRAM ${gb(result.inVram)} of ${vram.capacity * counts.gpu} GB`,
     memory && `RAM ${gb(result.inRam)} of ${memory.capacity} GB`,
   ].filter(Boolean).join(", ");
+
+  const reading = vram && result.share === 1 ? promptSpeed(model, vram) : null;
 
   const { together } = result;
   let teamwork = "The graphics cards take turns: they add memory, not speed.";
@@ -163,6 +170,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
           </select>
           <small>Text it can keep in mind</small>
           {!problem && <small>~{speed(result.tokensPerSecondWhenFull)} tokens/s once full</small>}
+          {!problem && reading && <small>5 pages read in {seconds(FIVE_PAGES / reading)}</small>}
         </div>
 
         <div className={styles.field}>
@@ -188,8 +196,12 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
           <div id="ai-method" popover="auto" className={styles.method}>
             <h4>How this is estimated</h4>
             <p>
-              To write a token, the PC reads the whole model once. Speed is the memory bandwidth divided by the size of the
-              model, with 60% of the bandwidth reached in practice. It is an estimate for one user, not a benchmark.
+              To write a token, the PC reads the whole model once, so the speed mostly depends on the memory bandwidth.
+              {result.share > 0 && vram && ` This graphics card is counted at ${Math.round(vram.pace.efficiency * 100)}% of its bandwidth${vram.pace.dense && model.active === 1 ? `, plus ${vram.pace.dense} ms per layer` : ""}.`}
+              {result.share < 1 && " The RAM is counted at 60% of its bandwidth."}{" "}
+              These values come from tests published
+              for <a href="https://github.com/ggml-org/llama.cpp/discussions/15013" target="_blank" rel="noreferrer">NVIDIA</a> and <a href="https://github.com/ggml-org/llama.cpp/discussions/15021" target="_blank" rel="noreferrer">AMD</a> cards,
+              or are an average when a card has no close test. It is an estimate for one user, not a benchmark.
             </p>
             <p>
               The graphics card sets the speed in VRAM. In RAM, it is the slower of the processor and the sticks. The
@@ -208,9 +220,10 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
             {model.active < 1 && (
               <p>
                 This model is a mixture of experts: it only reads {Math.round(model.active * 100)}% of its weights for each
-                token, and takes about 0.1 ms per layer to choose its experts. In <a href="https://github.com/lifeidle/qwen4-35b-a3b-benchmarks" target="_blank" rel="noreferrer">published
-                tests</a>, recent NVIDIA cards are close to this estimate, but older cards and AMD cards can be about half
-                as fast.
+                token, and is counted with {result.share > 0 && vram ? vram.pace.experts : 0.1} ms per layer to choose its
+                experts. This time comes from <a href="https://github.com/lifeidle/qwen4-35b-a3b-benchmarks" target="_blank" rel="noreferrer">published
+                tests</a>, where it changes a lot with the software. Older NVIDIA cards and AMD cards have few of them, so
+                their speed is less certain.
               </p>
             )}
             {counts.gpu > 1 && (
@@ -225,7 +238,13 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
               </p>
             )}
             {counts.cpu > 1 && <p>A second processor adds room for memory. Its bandwidth is not counted: without tuning, it brings little speed.</p>}
-            <p>1 GB of VRAM per graphics card and 4 GB of RAM are kept for the system. Reading a long prompt takes extra time.</p>
+            <p>1 GB of VRAM per graphics card and 4 GB of RAM are kept for the system.</p>
+            <p>
+              Before it answers, the PC reads your text, which mostly depends on the computing power of the graphics card.
+              {reading
+                ? ` This one should read about ${Number(reading.toPrecision(2)).toLocaleString("en")} tokens per second, and slow down with very long texts.`
+                : " This time is only estimated when the whole model is in VRAM, on a card close to a published test."}
+            </p>
             <button type="button" className={styles.primary} popoverTarget="ai-method" popoverTargetAction="hide">Close</button>
           </div>
         </>,
