@@ -27,6 +27,7 @@ npm run build
 | `components/adapter/componentAdapter.tsx` | Associe chaque bloc WordPress à son composant React |
 | `components/block/` | Les blocs de page |
 | `components/lighthouse/` | Scène 3D du hero |
+| `components/depths/` | Suite de l'accueil, sous l'eau : les cartes graphiques à la profondeur de leur mémoire parmi les modèles d'IA (`CardDepths`), puis un PC complet et son coût (`DeepBuild`). `shoals.ts` dessine les bancs de poissons, un par Go. Leurs champs ACF donnent les textes et les fiches choisies, `lib/depths.ts` la place de chacune ; les chiffres viennent des fiches |
 | `components/configurator/Configurator.tsx` | Interface du configurateur : étapes, choix, prix |
 | `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` |
 | `components/configurator/LocalAi.tsx` | Résultats en IA locale et réglages, une fois le PC allumé. `ModelShelf.tsx` est l'étagère des modèles : un point par Go, en VRAM, en RAM ou en trop |
@@ -103,7 +104,7 @@ Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille 
 - **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`). `RACK_VIEWS` a deux séries de vues : `flat` pour un rack de moins de 2U, `tall` au-dessus. Le site choisit avec la hauteur de la fiche.
 - **Une règle de compatibilité** : ajoute une entrée dans `RULES`, et un test. Si une donnée manque, la règle renvoie `undefined`, pas une erreur.
 - **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`. Pour la fiche du composant, ajoute seulement une ligne dans `lib/specSheet.ts` : la requête en est tirée.
-- **Un bloc de page** : crée le composant, ajoute son fragment GraphQL et son cas dans `componentAdapter.tsx`.
+- **Un bloc de page** : crée le composant, ajoute sa mise en page dans `wordpress/acf/blocks.json`, son fragment GraphQL et son cas dans `componentAdapter.tsx`. Importe `blocks.json` dans WordPress avant de mettre le code en ligne : une requête qui nomme un bloc inconnu est refusée en entier, et la page ne s'affiche plus.
 
 ## Modèles 3D
 

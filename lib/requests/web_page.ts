@@ -1,6 +1,6 @@
 
 import { fetchAPI } from "../fetchAPI";
-import { BLOCK_HERO_MODEL, BLOCK_SECTION_TEXT_TEXT } from "./block/fragments";
+import { BLOCK_CARD_DEPTHS, BLOCK_DEEP_BUILD, BLOCK_HERO_MODEL, BLOCK_SECTION_TEXT_TEXT } from "./block/fragments";
 
 export async function getAllPagesWithSlug() {
   const data = await fetchAPI(`
@@ -67,6 +67,8 @@ export async function getPage(slug: string, preview = false, previewData?: { pag
             __typename
             ${BLOCK_HERO_MODEL}
             ${BLOCK_SECTION_TEXT_TEXT}
+            ${BLOCK_CARD_DEPTHS}
+            ${BLOCK_DEEP_BUILD}
           }
         }
       }

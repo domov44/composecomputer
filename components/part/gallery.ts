@@ -4,8 +4,8 @@ import { createDots } from "../configurator/dots";
 import { createLibrary } from "../configurator/models";
 import { createPictures } from "../configurator/pictures";
 
-/** Draws every `<canvas data-model>` of a page with a single renderer, and the dots at the top of it. */
-export function createGallery({ root, backdrop, signal }: { root: HTMLElement; backdrop: HTMLCanvasElement; signal: AbortSignal }) {
+/** Draws every `<canvas data-model>` of a page with a single renderer, and the dots at the top of it, if it has some. */
+export function createGallery({ root, backdrop, signal }: { root: HTMLElement; backdrop: HTMLCanvasElement | null; signal: AbortSignal }) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.toneMapping = T.NeutralToneMapping;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -19,7 +19,7 @@ export function createGallery({ root, backdrop, signal }: { root: HTMLElement; b
   key.position.set(-1.1, 1.25, 0.75);
   scene.add(key);
 
-  const dots = createDots(backdrop);
+  const dots = backdrop && createDots(backdrop);
   const pictures = createPictures({ root, renderer, scene, library: createLibrary(), signal, wake, page: true });
 
   let frame = 0, last = 0, slide = 0, visible = true, changed = true;
@@ -43,11 +43,11 @@ export function createGallery({ root, backdrop, signal }: { root: HTMLElement; b
   }
 
   const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; next(); });
-  visibility.observe(backdrop);
+  if (backdrop) visibility.observe(backdrop);
 
   let width = 0;
   const resize = new ResizeObserver(() => {
-    dots?.resize(backdrop.clientWidth, backdrop.clientHeight, renderer.getPixelRatio());
+    if (backdrop) dots?.resize(backdrop.clientWidth, backdrop.clientHeight, renderer.getPixelRatio());
     /* the drawing board is as large as the largest picture */
     const size = new T.Vector2(), largest = new T.Vector2();
     for (const { clientWidth, clientHeight } of root.querySelectorAll("canvas[data-model]")) largest.max(size.set(clientWidth, clientHeight));
@@ -56,7 +56,7 @@ export function createGallery({ root, backdrop, signal }: { root: HTMLElement; b
     wake();
   });
   resize.observe(root);
-  resize.observe(backdrop);
+  if (backdrop) resize.observe(backdrop);
   pictures.sync();
 
   signal.addEventListener("abort", () => {
