@@ -1,3 +1,7 @@
+const wordpressHost = process.env.NEXT_PUBLIC_WORDPRESS_API_URL
+  ? new URL(process.env.NEXT_PUBLIC_WORDPRESS_API_URL).hostname.replace(/^www\./, "")
+  : null;
+
 const nextConfig = {
   turbopack: {
     rules: {
@@ -15,12 +19,13 @@ const nextConfig = {
   },
   images: {
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'www.template.ronanscotet.com',
+      // WordPress may serve its media with or without "www".
+      ...(wordpressHost ? [wordpressHost, `www.${wordpressHost}`] : []).map((hostname) => ({
+        protocol: 'https' as const,
+        hostname,
         port: '',
         pathname: '/wp-content/uploads/**',
-      },
+      })),
       {
         protocol: 'http',
         hostname: '1.gravatar.com',
