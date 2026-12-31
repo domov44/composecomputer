@@ -17,7 +17,7 @@ type Props = PageProps<"/components/[slug]">;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const component = await getComponentBySlug((await params).slug);
   return {
-    title: component ? `${component.title} | Compose Computer` : "Composant introuvable",
+    title: component ? `${component.title} | Compose Computer` : "Part not found",
     description: leadOf(component?.componentGeneral?.shortDescription ?? "") || undefined,
   };
 }
@@ -34,11 +34,11 @@ function linkToBuild(steps: Step[], id: string, slug: string) {
 function toRecord({ slug, databaseId, date, modified }: ComponentSheet, model: string | null | undefined): SheetSection {
   const text = (name: string, label: string, value: string | null) => (value ? [{ name, label, value: { kind: "text" as const, text: value } }] : []);
   return {
-    title: "À propos de cette fiche",
+    title: "About this page",
     items: [
-      ...(model ? [{ name: "glb", label: "Modèle 3D", value: { kind: "link" as const, href: mediaUrl(model), text: "Télécharger le fichier GLB" } }] : []),
-      ...text("date", "Publiée le", formatDate(date)), ...text("modified", "Modifiée le", formatDate(modified)),
-      ...text("slug", "Identifiant", slug), ...text("databaseId", "Numéro WordPress", String(databaseId)),
+      ...(model ? [{ name: "glb", label: "3D model", value: { kind: "link" as const, href: mediaUrl(model), text: "Download the GLB file" } }] : []),
+      ...text("date", "Published", formatDate(date)), ...text("modified", "Updated", formatDate(modified)),
+      ...text("slug", "Slug", slug), ...text("databaseId", "WordPress ID", String(databaseId)),
     ],
   };
 }
@@ -73,34 +73,34 @@ export default async function ComponentPage({ params }: Props) {
   const lead = leadOf(general?.shortDescription ?? "");
   const [first, ...rest] = toSheet(component);
   const product: SheetSection = {
-    title: "Produit",
+    title: "Product",
     items: [
-      ...(brand ? [{ name: "brand", label: "Marque", value: { kind: "text" as const, text: brand } }] : []),
-      ...(category ? [{ name: "category", label: "Catégorie", value: { kind: "text" as const, text: kind ?? category.name } }] : []),
-      ...money("currentPrice", "Prix actuel"), ...money("msrp", "Prix de lancement"),
-      ...(first?.title === "Produit" ? first.items : []),
+      ...(brand ? [{ name: "brand", label: "Brand", value: { kind: "text" as const, text: brand } }] : []),
+      ...(category ? [{ name: "category", label: "Category", value: { kind: "text" as const, text: kind ?? category.name } }] : []),
+      ...money("currentPrice", "Current price"), ...money("msrp", "Launch price"),
+      ...(first?.title === "Product" ? first.items : []),
     ],
   };
-  const sections = [product, ...(first && first.title !== "Produit" ? [first] : []), ...rest, toRecord(component, model)];
+  const sections = [product, ...(first && first.title !== "Product" ? [first] : []), ...rest, toRecord(component, model)];
   const status = first?.items.find(({ name }) => name === "marketStatus")?.value;
-  const cta = <Link className={styles.primary} href={build ?? "/build"}>{build ? "Voir dans un PC complet" : "Ouvrir le configurateur"}</Link>;
+  const cta = <Link className={styles.primary} href={build ?? "/build"}>{build ? "See it in a full PC" : "Open the configurator"}</Link>;
 
   return (
-    <main lang="fr" className={`${styles.root} ${archivo.variable} ${sofia.variable}`}>
+    <main className={`${styles.root} ${archivo.variable} ${sofia.variable}`}>
       <Show key={slug} src={model ? mediaUrl(model) : null} step={step} title={title} dimensions={dimensions}>
         <section className={styles.chapter} data-chapter="hero">
           <div className={`${styles.pin} ${styles.hero}`} data-pin>
             <p className={styles.top}>
-              <Link href="/components">Tous les composants</Link>
+              <Link href="/components">All parts</Link>
               <span>{[kind, brand].filter(Boolean).join(", ")}</span>
             </p>
             <div className={styles.seat} data-seat />
             {lead && <p className={styles.description}>{lead}</p>}
             <div className={styles.offer}>
               <p>
-                <strong>{price == null ? "Pas encore de prix" : formatPrice(price, currency)}</strong>
+                <strong>{price == null ? "No price yet" : formatPrice(price, currency)}</strong>
                 <small>
-                  {[price ? (general?.currentPrice == null ? "au lancement" : null) : null, status?.kind === "text" ? status.text : null].filter(Boolean).join(", ")}
+                  {[price ? (general?.currentPrice == null ? "at launch" : null) : null, status?.kind === "text" ? status.text : null].filter(Boolean).join(", ")}
                 </small>
               </p>
               {cta}
@@ -113,7 +113,7 @@ export default async function ComponentPage({ params }: Props) {
             <div className={`${styles.pin} ${styles.plan}`} data-pin>
               <div className={styles.seat} data-seat />
               <div className={styles.words}>
-                <h2>Ses vraies dimensions</h2>
+                <h2>Its real size</h2>
                 <dl>{dimensions.map(({ axis, label, text }) => <div key={axis}><dt>{label}</dt><dd>{text}</dd></div>)}</dl>
               </div>
             </div>
@@ -125,7 +125,7 @@ export default async function ComponentPage({ params }: Props) {
             <div className={`${styles.pin} ${styles.night}`} data-pin>
               <div className={styles.seat} data-seat />
               <div className={styles.words}>
-                <h2>{measures.some(({ scale }) => scale) ? "Face aux autres" : "En chiffres"}</h2>
+                <h2>{measures.some(({ scale }) => scale) ? "Against the others" : "In numbers"}</h2>
                 {measures.map(({ label, text, rank, scale }) => (
                   <div key={label} className={styles.measure}>
                     <h3>{label}</h3>
@@ -148,7 +148,7 @@ export default async function ComponentPage({ params }: Props) {
       )}
       <Specs sections={sections} />
       <footer className={styles.end}>
-        <p>Et dans un PC complet ?</p>
+        <p>How about a full PC?</p>
         {cta}
       </footer>
     </main>
