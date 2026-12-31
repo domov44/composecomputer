@@ -10,6 +10,8 @@
   --hole: clamp(40px, (100svh - 340px) / 8, 60px);
   /* width of a part on the shelf */
   --item: clamp(138px, 11.4vw, 172px);
+  /* height of the filters above the shelf */
+  --bar: 0px;
   position: relative;
   display: grid;
   grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) clamp(280px, 23vw, 380px);
@@ -19,6 +21,10 @@
   color: var(--ink);
   background: #f1f0ec;
   font: 17px/1.45 var(--font-sofia), system-ui, sans-serif;
+}
+
+.root:has([data-filtered]) {
+  --bar: 44px;
 }
 
 .root[data-night] {
@@ -100,7 +106,7 @@
   --mist: calc(var(--edge) + var(--hole));
   --side: rgb(0 0 0 / var(--clear));
   mask-image:
-    linear-gradient(to top, var(--side) calc(var(--item) * 0.75 + 20px), #000 calc(var(--item) * 0.75 + 130px)),
+    linear-gradient(to top, var(--side) calc(var(--item) * 0.75 + 20px + var(--bar)), #000 calc(var(--item) * 0.75 + 130px + var(--bar))),
     linear-gradient(to bottom, var(--side), #000 90px),
     linear-gradient(to right, var(--side) var(--mist), #000 calc(var(--mist) + 90px)),
     linear-gradient(to left, var(--side), #000 260px),
@@ -516,7 +522,7 @@
   align-items: start;
   gap: 20px;
   /* the same for each step, whatever the length of the names */
-  height: calc(var(--item) * 0.75 + 100px);
+  height: calc(var(--item) * 0.75 + 100px + var(--bar));
   padding: 0 var(--edge);
 }
 
@@ -542,6 +548,86 @@
   color: var(--quiet);
   font-size: 15px;
   line-height: 1.35;
+}
+
+.shelf[data-filtered] {
+  grid-template-rows: var(--bar) minmax(0, 1fr);
+  row-gap: 0;
+}
+
+.shelf[data-filtered] .heading {
+  grid-row: 1 / 3;
+  height: calc(100% - 28px - var(--bar));
+  margin-top: var(--bar);
+}
+
+.filters {
+  z-index: 1;
+  display: flex;
+  gap: 22px;
+  min-width: 0;
+  /* the outline of a focused button must not be cut */
+  margin: -5px;
+  padding: 5px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  font-size: 15px;
+  animation: rise 0.6s var(--ease) backwards;
+}
+
+.choices {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* on its own background: the PC is right behind */
+.choices span {
+  height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid #b6bcc0;
+  border-right: 0;
+  color: var(--quiet);
+  background: #f1f0ec;
+  line-height: 33px;
+}
+
+.choices button {
+  height: 36px;
+  padding: 0 11px;
+  border: 1.5px solid #b6bcc0;
+  background: #fff;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.choices button + button {
+  margin-left: -1.5px;
+}
+
+.choices button:hover {
+  background: #e9edef;
+}
+
+.choices button[aria-pressed="true"] {
+  position: relative;
+  border-color: var(--ink);
+  color: #fff;
+  background: var(--ink);
+}
+
+.choices button:disabled {
+  color: #8a969e;
+  background: #f6f5f2;
+  cursor: default;
+}
+
+.root .choices small {
+  margin-left: 5px;
+  color: inherit;
+  font-size: 13px;
+  opacity: 0.75;
 }
 
 .row {
@@ -689,7 +775,7 @@
 .arrow {
   position: absolute;
   z-index: 1;
-  top: 34px;
+  top: calc(34px + var(--bar));
   display: grid;
   place-items: center;
   width: 44px;
@@ -1190,6 +1276,22 @@
   }
 }
 
+/* the filters must fit beside the title */
+@media (min-width: 941px) and (max-width: 1280px) {
+  .filters {
+    gap: 12px;
+  }
+
+  .choices button {
+    padding: 0 7px;
+  }
+
+  .choices span,
+  .root .choices small {
+    display: none;
+  }
+}
+
 @media (max-height: 800px) {
   .note {
     gap: 7px;
@@ -1209,7 +1311,7 @@
 
   .canvas {
     mask-image:
-      linear-gradient(to top, var(--side) 230px, #000 330px),
+      linear-gradient(to top, var(--side) calc(230px + var(--bar)), #000 calc(330px + var(--bar))),
       linear-gradient(to bottom, var(--side) 56px, #000 120px);
   }
 
@@ -1299,6 +1401,22 @@
   .root .heading h3 {
     margin: 0;
     font-size: 29px;
+  }
+
+  .shelf[data-filtered] {
+    grid-template-rows: auto;
+  }
+
+  .shelf[data-filtered] .heading {
+    grid-row: auto;
+    height: auto;
+    margin-top: 0;
+  }
+
+  .filters {
+    gap: 16px;
+    margin: 0;
+    padding: 6px var(--edge) 5px;
   }
 
   .heading p,

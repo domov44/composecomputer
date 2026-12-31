@@ -16,12 +16,15 @@ export type Option = {
 };
 
 /** The parts of a step, lined up as 3D objects. The visitor clicks one, or carries it into the PC. */
-export default function Shelf({ step, title, hint, heading, options, onTry, onChoose }: {
+export default function Shelf({ step, title, hint, heading, options, filters, order, onTry, onChoose }: {
   step: Step;
   title: ReactNode;
   hint: string;
   heading: RefObject<HTMLHeadingElement | null>;
   options: Option[];
+  filters: ReactNode;
+  /** Changes with the filters: the shelf goes back to its start. */
+  order: object | null;
   /** Show a part in its place, before choosing it. */
   onTry: (slug: string | null) => void;
   /** `pointed` with the mouse or a finger: the arrow keys choose every part they go through. */
@@ -41,12 +44,11 @@ export default function Shelf({ step, title, hint, heading, options, onTry, onCh
 
   useEffect(() => () => clearTimeout(wish.current), []);
 
-  /* keep the chosen part in sight, and offer the arrows only when some parts are out of it */
+  /* offer the arrows only when some parts are out of sight */
   useEffect(() => {
     const list = row.current;
     if (!list) return;
-    const picked = list.querySelector<HTMLElement>("label:has(:checked)");
-    if (picked) list.scrollLeft = picked.offsetLeft - (list.clientWidth - picked.offsetWidth) / 2;
+    list.scrollLeft = 0;
     const measure = () => {
       const { scrollLeft, clientWidth, scrollWidth } = list;
       const start = scrollLeft < 8, end = scrollLeft + clientWidth > scrollWidth - 8;
@@ -59,21 +61,28 @@ export default function Shelf({ step, title, hint, heading, options, onTry, onCh
       resize.disconnect();
       list.removeEventListener("scroll", measure);
     };
+  }, [order]);
+
+  /* keep the chosen part in sight */
+  useEffect(() => {
+    const list = row.current, picked = list?.querySelector<HTMLElement>("label:has(:checked)");
+    if (list && picked) list.scrollLeft = picked.offsetLeft - (list.clientWidth - picked.offsetWidth) / 2;
   }, []);
 
   const scroll = (way: number) => row.current?.scrollBy({ left: way * row.current.clientWidth * 0.8, behavior: "smooth" });
 
   return (
-    <div className={styles.shelf} role="radiogroup" aria-labelledby={id} data-covers>
+    <div className={styles.shelf} role="radiogroup" aria-labelledby={id} data-covers data-filtered={filters ? true : undefined}>
       <div className={styles.heading}>
         <h3 id={id} ref={heading} tabIndex={-1}>{title}</h3>
         <p>{hint}</p>
       </div>
+      {filters}
       <div ref={row} className={styles.row} data-start={ends.start || undefined} data-end={ends.end || undefined}
         onPointerDown={() => { pointed.current = true; }} onKeyDown={() => { pointed.current = false; }}>
         {options.map(({ option, price, found, checked, impossible }, index) => (
           <label key={option.slug} className={styles.item} data-part={option.slug} data-misfit={impossible || undefined}
-            style={{ animationDelay: `${index * 45}ms` }}
+            style={{ animationDelay: `${Math.min(index, 12) * 45}ms` }}
             onPointerEnter={(event) => { if (event.pointerType === "mouse") wishFor(option.slug); }}
             onPointerLeave={(event) => { if (event.pointerType === "mouse" && !event.currentTarget.dataset.held) wishFor(null); }}>
             <input type="radio" name={`build-${step.id}`} value={option.slug} checked={checked} aria-disabled={impossible || undefined}
