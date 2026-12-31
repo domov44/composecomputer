@@ -19,18 +19,21 @@ npm run build
 
 | Chemin | Rôle |
 |---|---|
-| `app/page.tsx` | Accueil : blocs WordPress, avec le configurateur juste après le hero |
+| `app/page.tsx` | Accueil : les blocs WordPress |
+| `app/build/page.tsx` | Page `/build` : le configurateur. Les anciens liens `/?config=…` y sont redirigés (`next.config.ts`) |
 | `app/components/` | Liste et fiche des composants |
+| `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
 | `app/api/wordpress-media/` | Relais pour les GLB, limité aux fichiers envoyés sur notre WordPress |
 | `components/adapter/componentAdapter.tsx` | Associe chaque bloc WordPress à son composant React |
 | `components/block/` | Les blocs de page |
 | `components/lighthouse/` | Scène 3D du hero |
 | `components/configurator/Configurator.tsx` | Interface du configurateur : étapes, choix, prix |
-| `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` quand on s'en approche |
+| `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` |
 | `components/configurator/LocalAi.tsx` | Résultats en IA locale |
 | `lib/requests/` | Requêtes GraphQL, une par type de contenu |
 | `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, calcule les quantités, lit et écrit la config dans l'URL |
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |
+| `lib/specSheet.ts` | Tous les champs affichés sur la fiche d'un composant, avec leur nom français, leur unité et leur section, les dimensions cotées et les valeurs comparées |
 | `lib/shelf.ts` | Filtres et tri du carrousel, affichés au-delà de 12 pièces. La marque de la puce vient de `gpuArchitecture` : ajoute une nouvelle architecture dans `MAKERS` |
 | `lib/localAi.ts` | Estimations de tokens/s, avec leurs sources en commentaire |
 
@@ -94,7 +97,7 @@ Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille 
 - **Une pièce, un serveur** : suis `.agents/skills/add-pc-parts/SKILL.md`, de la recherche à la publication. Ses scripts remplissent les fiches et essaient les brouillons. Aucun code à écrire si la catégorie est déjà gérée.
 - **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`). `RACK_VIEWS` a deux séries de vues : `flat` pour un rack de moins de 2U, `tall` au-dessus. Le site choisit avec la hauteur de la fiche.
 - **Une règle de compatibilité** : ajoute une entrée dans `RULES`, et un test. Si une donnée manque, la règle renvoie `undefined`, pas une erreur.
-- **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`.
+- **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`. Pour la fiche du composant, ajoute seulement une ligne dans `lib/specSheet.ts` : la requête en est tirée.
 - **Un bloc de page** : crée le composant, ajoute son fragment GraphQL et son cas dans `componentAdapter.tsx`.
 
 ## Modèles 3D
@@ -148,7 +151,7 @@ Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui
 
 ## Règles de travail
 
-- L'accueil et le configurateur sont en anglais, les pages `/components` en français. Réponds à l'utilisateur en français, simplement.
+- L'accueil et `/build` sont en anglais, les pages `/components` en français. Réponds à l'utilisateur en français, simplement.
 - Styles : modules CSS pour les blocs et le configurateur.
 - Commentaires en anglais, seulement pour une unité, une source ou une raison que le code ne montre pas.
 - Ne coupe et ne réduis aucune animation selon le réglage « Réduire les animations » du système : pas de `prefers-reduced-motion`, ni en CSS ni en JavaScript.

@@ -1,12 +1,6 @@
 
 import ComponentAdapter, { type ContentBlock } from '@/components/adapter/componentAdapter';
 import { getPage } from '@/lib/requests/web_page';
-import Configurator from '@/components/configurator/Configurator';
-import { parseConfig, readCounts, toSteps } from '@/lib/configurator';
-import { toModels } from '@/lib/localAi';
-import { getAiModels } from '@/lib/requests/aiModel';
-import { getBuildComponents } from '@/lib/requests/component';
-import { Fragment } from 'react';
 import type { Metadata } from 'next';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,42 +28,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function Page({ searchParams }: PageProps<'/'>) {
-  const [data, components, aiModels, params] = await Promise.all([
-    getPage('home'),
-    // The page still works without the configurator.
-    getBuildComponents().catch((error) => {
-      console.error('Configurator:', error);
-      return [];
-    }),
-    getAiModels().catch((error) => {
-      console.error('AI models:', error);
-      return [];
-    }),
-    searchParams,
-  ]);
-  const page = data?.page;
-  const contentPage: ContentBlock[] = page?.blocks?.content || [];
-  const hero = contentPage.findIndex((block) => block.__typename === 'BlocksContentHeroModelLayout');
-  const steps = toSteps(components);
-  const configurator = steps.length > 0 && (
-    <Configurator
-      steps={steps}
-      models={toModels(aiModels)}
-      initial={typeof params.config === 'string' ? parseConfig(steps, params.config) : {}}
-      initialCounts={readCounts(params)}
-    />
-  );
+export default async function Page() {
+  const contentPage: ContentBlock[] = (await getPage('home'))?.page?.blocks?.content || [];
 
   return (
     <main>
-      {hero < 0 && configurator}
-      {contentPage.map((block, index) => (
-        <Fragment key={index}>
-          <ComponentAdapter data={block} />
-          {index === hero && configurator}
-        </Fragment>
-      ))}
+      {contentPage.map((block, index) => <ComponentAdapter key={index} data={block} />)}
     </main>
   );
 }

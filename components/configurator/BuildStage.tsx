@@ -43,20 +43,13 @@ export default function BuildStage({ build, label, root, onPick, onCarry, onDrop
       });
       scene.current.update(latest.current);
     };
-    // Wait until the section is close: the hero already runs its own 3D scene.
-    const near = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      near.disconnect();
-      start().catch((reason) => {
-        if (signal.aborted) return;
-        console.error("Configurator:", reason);
-        setLoading(false);
-        setError("3D is unavailable. You can still choose your parts. To see them, enable hardware acceleration in your browser, then reload.");
-      });
-    }, { rootMargin: "600px" });
-    near.observe(canvas.current!);
+    start().catch((reason) => {
+      if (signal.aborted) return;
+      console.error("Configurator:", reason);
+      setLoading(false);
+      setError("3D is unavailable. You can still choose your parts. To see them, enable hardware acceleration in your browser, then reload.");
+    });
     return () => {
-      near.disconnect();
       controller.abort();
       scene.current = null;
     };

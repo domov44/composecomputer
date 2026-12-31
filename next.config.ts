@@ -6,6 +6,10 @@ const nextConfig = {
       },
     },
   },
+  // Links shared when the configurator was on the home page.
+  redirects: async () => [
+    { source: "/", has: [{ type: "query", key: "config" }], destination: "/build", permanent: false },
+  ],
   compiler: {
     styledComponents: true,
   },
