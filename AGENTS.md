@@ -31,6 +31,7 @@ npm run build
 | `lib/requests/` | Requêtes GraphQL, une par type de contenu |
 | `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, calcule les quantités, lit et écrit la config dans l'URL |
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |
+| `lib/shelf.ts` | Filtres et tri du carrousel, affichés au-delà de 12 pièces. La marque de la puce vient de `gpuArchitecture` : ajoute une nouvelle architecture dans `MAKERS` |
 | `lib/localAi.ts` | Estimations de tokens/s, avec leurs sources en commentaire |
 
 `wordpress/acf/blocks.json` est l'export ACF des blocs de page seulement. Les autres champs n'existent que dans WordPress.

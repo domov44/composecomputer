@@ -180,24 +180,29 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
   }
   root.addEventListener("pointermove", follow, { signal });
   root.addEventListener("pointerleave", follow, { signal });
-  signal.addEventListener("abort", () => { watcher?.disconnect(); for (const picture of [...pictures.values()]) drop(picture); }, { once: true });
+  signal.addEventListener("abort", () => { changes.disconnect(); watcher?.disconnect(); for (const picture of [...pictures.values()]) drop(picture); }, { once: true });
+
+  /** Match the canvases of the page. */
+  function sync() {
+    const found = new Set(root.querySelectorAll<HTMLCanvasElement>("canvas[data-model]"));
+    for (const picture of [...pictures.values()]) {
+      const { model, look = "" } = picture.canvas.dataset;
+      if (!found.has(picture.canvas) || model !== picture.src || look !== picture.look) drop(picture);
+    }
+    for (const canvas of waiting) if (!found.has(canvas)) forget(canvas);
+    for (const canvas of found) {
+      if (pictures.has(canvas)) continue;
+      const row = canvas.closest("[data-part]")?.parentElement;
+      if (row) watch(canvas, row);
+      else void add(canvas, 0);
+    }
+  }
+  /* the filters of a shelf change its parts, but not the PC */
+  const changes = new MutationObserver(sync);
+  changes.observe(root, { childList: true, subtree: true });
 
   return {
-    /** Match the canvases of the page. */
-    sync() {
-      const found = new Set(root.querySelectorAll<HTMLCanvasElement>("canvas[data-model]"));
-      for (const picture of [...pictures.values()]) {
-        const { model, look = "" } = picture.canvas.dataset;
-        if (!found.has(picture.canvas) || model !== picture.src || look !== picture.look) drop(picture);
-      }
-      for (const canvas of waiting) if (!found.has(canvas)) forget(canvas);
-      for (const canvas of found) {
-        if (pictures.has(canvas)) continue;
-        const row = canvas.closest("[data-part]")?.parentElement;
-        if (row) watch(canvas, row);
-        else void add(canvas, 0);
-      }
-    },
+    sync,
     refresh() { for (const picture of pictures.values()) picture.stale = true; },
     /** Returns true if something was drawn, so the scene must be too. */
     draw(dt: number) {
