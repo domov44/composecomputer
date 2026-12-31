@@ -67,19 +67,19 @@ export default function Show({ src, step, title, dimensions, children }: {
         <canvas ref={backdrop} className={styles.dots} aria-hidden />
         <h1 className={styles.title}>{title}</h1>
         {/* a lost WebGL context cannot be used again: a new part gets a new canvas */}
-        <canvas ref={canvas} key={src} className={styles.canvas} onPointerDown={() => setUsed(true)} role="img" aria-label={`Modèle 3D : ${title}`} />
+        <canvas ref={canvas} key={src} className={styles.canvas} onPointerDown={() => setUsed(true)} role="img" aria-label={`3D model: ${title}`} />
         <svg className={styles.lines} aria-hidden>
           {dimensions.map(({ axis, text }) => <g key={axis} data-axis={axis}><path /><text>{text}</text></g>)}
         </svg>
         <p className={styles.status} role="status">
-          {state === "loading" && "Chargement du modèle 3D…"}
-          {state === "failed" && (src ? "Le modèle 3D ne s’affiche pas. Les informations restent disponibles plus bas." : "Cette pièce n’a pas encore de modèle 3D.")}
+          {state === "loading" && "Loading the 3D model…"}
+          {state === "failed" && (src ? "The 3D model cannot be shown. The specifications are still available below." : "This part has no 3D model yet.")}
         </p>
         {state === "ready" && (
           <div className={styles.zoom}>
-            {!used && <span>Glissez pour tourner</span>}
-            <button type="button" aria-label="Éloigner" onClick={() => zoom(1 / 1.35)}>−</button>
-            <button type="button" aria-label="Rapprocher" onClick={() => zoom(1.35)}>+</button>
+            {!used && <span>Drag to turn</span>}
+            <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.35)}>−</button>
+            <button type="button" aria-label="Zoom in" onClick={() => zoom(1.35)}>+</button>
           </div>
         )}
       </div>

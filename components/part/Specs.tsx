@@ -27,7 +27,7 @@ function Show({ value }: { value: Value }) {
 }
 
 const wordsOf = (value: Value) => (value.kind === "table" ? [value.head, ...value.rows].flat().join(" ") : value.text);
-const idOf = (title: string) => `fiche-${plain(title).replace(/[^a-z0-9]+/g, "-")}`;
+const idOf = (title: string) => `sheet-${plain(title).replace(/[^a-z0-9]+/g, "-")}`;
 
 /** Everything WordPress knows about the part, with a search. */
 export default function Specs({ sections }: { sections: SheetSection[] }) {
@@ -51,15 +51,15 @@ export default function Specs({ sections }: { sections: SheetSection[] }) {
   }
 
   return (
-    <section ref={root} className={styles.sheet} aria-labelledby="fiche">
+    <section ref={root} className={styles.sheet} aria-labelledby="sheet">
       <div className={styles.index}>
-        <h2 id="fiche">Fiche technique</h2>
+        <h2 id="sheet">Specifications</h2>
         <label>
-          <span>Chercher dans la fiche</span>
+          <span>Search the specifications</span>
           <input type="search" value={query} onChange={(event) => search(event.target.value)} />
         </label>
-        <p role="status">{count === 0 ? "Aucun résultat" : `${count} ${count > 1 ? "informations" : "information"}`}</p>
-        <nav aria-label="Sections de la fiche">
+        <p role="status">{count === 0 ? "No results" : `${count} ${count > 1 ? "entries" : "entry"}`}</p>
+        <nav aria-label="Specification sections">
           {found.map(({ title }) => <a key={title} href={`#${idOf(title)}`}>{title}</a>)}
         </nav>
       </div>
