@@ -84,6 +84,11 @@ export function createSketch(model: Model) {
       paint();
       return shown > 0;
     },
+    /** Only draw what is under a height, in camera axes. */
+    cut(height: number) {
+      drawn = 1;
+      level.value = height;
+    },
     get finished() { return drawn >= 1; },
     dispose() { for (const material of [mask, fill, line]) material.dispose(); },
   };

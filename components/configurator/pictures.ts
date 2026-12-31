@@ -2,7 +2,7 @@ import * as T from "three";
 import type { Library, Model } from "./models";
 import { createSketch, type Sketch } from "./sketch";
 
-type Stand = { span: number; tilt: number; turn: number; upright?: boolean };
+export type Stand = { span: number; tilt: number; turn: number; upright?: boolean };
 
 /*
  * How each part poses, in degrees. `span` is the width of the picture in metres: the parts of a step share it, so a
@@ -19,6 +19,8 @@ const STANDS: Record<string, Stand> = {
 };
 const RACK: Stand = { span: 0.5, tilt: 34, turn: 40 };
 const OTHER: Stand = { span: 0, tilt: 20, turn: 35 };
+/** A server case is flat: it shows its top. */
+export const standOf = (step: string, { x, y }: T.Vector3) => (step === "case" && y < x / 2 ? RACK : STANDS[step] ?? OTHER);
 const RADIANS = Math.PI / 180;
 /* a long lens, like a product photo */
 const LENS = 14;
@@ -82,15 +84,14 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
   async function add(canvas: HTMLCanvasElement, wait: number) {
     const { model: src = "", step = "", look = "" } = canvas.dataset;
     const picture: Picture = {
-      canvas, src, look, stand: STANDS[step] ?? OTHER, model: null, sketch: null, size: new T.Vector3(),
+      canvas, src, look, stand: OTHER, model: null, sketch: null, size: new T.Vector3(),
       yaw: look ? 0 : 1.1, goal: 0, wait, stale: false,
     };
     pictures.set(canvas, picture);
     try {
       const model = await library.acquire(src);
       if (signal.aborted || pictures.get(canvas) !== picture) { library.release(src); return; }
-      const { x, y } = model.box.getSize(centre);
-      if (step === "case" && y < x / 2) picture.stand = RACK;
+      picture.stand = standOf(step, model.box.getSize(centre));
       picture.model = model;
       if (look === "sketch") {
         picture.sketch = createSketch(model);
