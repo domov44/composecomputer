@@ -469,6 +469,8 @@ export const toDimensions = (category: string, component: Sheet): Dimension[] =>
 
 /* ---- the comparison ---- */
 
+const IPC = "ipc";
+
 const MEASURES: Record<string, [group: string, name: string, label: string, unit?: string][]> = {
   gpu: [
     ["componentGpu", "vramCapacityGb", "Video memory", "GB"], ["componentGpu", "memoryBandwidthGbs", "Memory bandwidth", "GB/s"],
@@ -476,6 +478,7 @@ const MEASURES: Record<string, [group: string, name: string, label: string, unit
   ],
   cpu: [
     ["componentCpu", "cpuCoreCount", "Cores"], ["componentCpu", "cpuBoostClockMhz", "Boost clock", "MHz"],
+    ["componentCpu", IPC, "IPC (estimate)", "pts/GHz"],
     ["componentCpu", "cpuL3TotalMb", "L3 cache", "MB"], ["componentCpu", "cpuMemoryBandwidthGbs", "Memory bandwidth", "GB/s"],
   ],
   motherboard: [
@@ -500,7 +503,17 @@ const MEASURES: Record<string, [group: string, name: string, label: string, unit
 
 /** The fields compared between parts, for a GraphQL query on every component. */
 export const MEASURE_FIELDS = Object.values(MEASURES)
-  .map((measures) => `${measures[0][0]} { ${measures.map(([, name]) => name).join(" ")} }`).join("\n");
+  .map((measures) => `${measures[0][0]} { ${measures.map(([, name]) => (name === IPC ? "cpuBenchmarkName cpuBenchmarkSingle" : name)).join(" ")} }`).join("\n");
+
+/**
+ * No maker publishes the IPC: it is estimated with a single-core score, divided by the boost clock in GHz. A processor that
+ * does not hold its boost clock during the test looks a little worse than it is.
+ */
+function readMeasure(group: unknown, name: string) {
+  if (name !== IPC) return read(group, name);
+  const score = read(group, "cpuBenchmarkSingle"), clock = read(group, "cpuBoostClockMhz");
+  return typeof score === "number" && score > 0 && typeof clock === "number" && clock > 0 && read(group, "cpuBenchmarkName") ? Math.round(score / (clock / 1000)) : null;
+}
 
 export type Measure = {
   label: string;
@@ -508,6 +521,8 @@ export type Measure = {
   text: string;
   /** Where the part stands, in one sentence. Null when there is nothing to compare. */
   rank: string | null;
+  /** How the value is obtained, when it is not on the sheet. */
+  note: string | null;
   /** The parts of the category with this value filled, this one included, from 0 to 1 between the lowest and the highest. */
   scale: { low: string; high: string; points: { slug: string; name: string; text: string; at: number }[] } | null;
 };
@@ -515,21 +530,25 @@ export type Peer = Sheet & { slug: string; title: string };
 
 export function toMeasures(category: string, component: Peer, peers: Peer[]): Measure[] {
   return (MEASURES[category] ?? []).flatMap(([group, name, label, unit]): Measure[] => {
-    const value = read(component[group], name);
+    const value = readMeasure(component[group], name);
     if (typeof value !== "number") return [];
+    // The scores of two different tests do not compare.
+    const test = name === IPC ? String(read(component[group], "cpuBenchmarkName")) : null;
+    const note = test && `${test} per GHz`;
     const others = peers.flatMap((peer) => {
-      const other = peer.slug === component.slug ? value : read(peer[group], name);
+      if (test && peer.slug !== component.slug && String(read(peer[group], "cpuBenchmarkName")) !== test) return [];
+      const other = peer.slug === component.slug ? value : readMeasure(peer[group], name);
       return typeof other === "number" ? [{ slug: peer.slug, name: peer.title, other }] : [];
-    }).sort((a, b) => a.other - b.other);
+    }).sort((a, b) => a.other - b.other || a.name.localeCompare(b.name, "en", { numeric: true }));
     const low = others[0]?.other, high = others.at(-1)?.other;
     const text = formatNumber(value, unit);
-    if (low === undefined || high === undefined || low === high) return [{ label, value, text, rank: null, scale: null }];
+    if (low === undefined || high === undefined || low === high) return [{ label, value, text, rank: null, note, scale: null }];
     const below = others.filter(({ other }) => other < value).length;
     const rank = value === high ? `The highest of ${others.length} parts`
       : value === low ? `The lowest of ${others.length} parts`
         : `Higher than ${below} of ${others.length} parts`;
     return [{
-      label, value, text, rank,
+      label, value, text, rank, note,
       scale: {
         low: formatNumber(low, unit), high: formatNumber(high, unit),
         points: others.map(({ slug, name: title, other }) => ({ slug, name: title, text: formatNumber(other, unit), at: (other - low) / (high - low) })),

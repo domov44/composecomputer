@@ -75,6 +75,8 @@ Sur une carte mère à plusieurs processeurs, un socket vide désactive sa part 
 4. Prends comme modèle une fiche de la même catégorie. Les prix sont en USD, car le site n'additionne pas deux devises.
 5. Relis la fiche par GraphQL. L'introspection est désactivée : les noms des champs sont dans `lib/requests/component.ts`.
 
+Pour un processeur, remplis `cpuBenchmarkName` avec « PassMark », `cpuBenchmarkSingle` avec son « Single Thread Rating », et `cpuBenchmarkSource`. La fiche en tire une estimation de l'IPC : le score divisé par la fréquence boost. Elle ne compare que les processeurs qui ont le même test.
+
 Si la catégorie ou le format de la pièce n'est pas encore géré par le site en ligne, laisse la fiche en brouillon jusqu'au déploiement du code : une catégorie inconnue devient une étape obligatoire.
 
 Sans prix actuel, remplis seulement le prix de lancement (`msrp`) : le site l'affiche à la place.
