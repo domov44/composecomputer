@@ -79,8 +79,6 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   const root = useRef<HTMLElement>(null);
   const rail = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  /* the speed is written next to the PC, but it belongs to the AI settings */
-  const [sky, setSky] = useState<HTMLElement | null>(null);
 
   const done = active === DONE && ready;
   const step = open.find(({ id }) => id === active) ?? open[0];
@@ -308,14 +306,14 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
         </div>
       </div>
 
-      <div ref={setSky} className={styles.speed} data-covers inert={!done} />
-      <div className={styles.panel} data-covers inert={!done}>
-        {done && <h3 ref={heading} tabIndex={-1}>{models.length > 0 ? "Run AI at home" : "Your build is complete"}</h3>}
-        {models.length > 0 && (
-          <LocalAi models={models} gpu={pick("gpu")} cpu={pick("cpu")} ram={pick("ram")} bridge={pick("pcie-switch")}
-            counts={counts} limits={limits} linked={linked} linkable={linkable} sky={sky} />
-        )}
-      </div>
+      {models.length > 0 ? (
+        <LocalAi models={models} gpu={pick("gpu")} cpu={pick("cpu")} ram={pick("ram")} bridge={pick("pcie-switch")}
+          counts={counts} limits={limits} linked={linked} linkable={linkable} on={done} heading={heading} />
+      ) : done && (
+        <div className={styles.results} data-covers>
+          <h3 ref={heading} tabIndex={-1}>Your build is complete</h3>
+        </div>
+      )}
     </section>
   );
 }
