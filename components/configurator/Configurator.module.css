@@ -28,18 +28,13 @@
 }
 
 .root[data-night] {
-  background: #2b5470;
-}
-
-.root[data-night],
-.speed,
-.panel {
   --ink: #fff;
   --quiet: #b4cdd8;
   --line: rgba(196, 232, 234, 0.3);
   --paper: #0b1c33;
   --alert: #ff9478;
   color: var(--ink);
+  background: #2b5470;
 }
 
 .root small {
@@ -55,7 +50,7 @@
 }
 
 .root :focus-visible,
-.card:has(:focus-visible),
+.pick:has(:focus-visible),
 .item:has(:focus-visible),
 .segments label:has(:focus-visible) {
   z-index: 1;
@@ -248,6 +243,78 @@
 .mark:is(:hover, [data-hover]) span {
   opacity: 1;
   translate: 0 -50%;
+}
+
+/* the part of an AI model that a memory holds */
+.memory {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.memory[data-seen]:not([data-hover], [data-empty]) {
+  opacity: 1;
+}
+
+.memory::before {
+  content: "";
+  position: absolute;
+  width: 26px;
+  border-top: 1.5px solid #fff;
+}
+
+.memory span {
+  position: absolute;
+  left: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  color: #0d2233;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+
+.memory[data-flip]::before,
+.memory[data-flip] span {
+  right: 0;
+  left: auto;
+}
+
+.memory[data-flip] span {
+  right: 26px;
+}
+
+.memory span::before,
+.legend li::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.memory span::before {
+  box-shadow: 0 0 0 1.5px #0d2233;
+}
+
+.memory[data-over] span {
+  color: #b8350c;
+}
+
+.root [data-in="vram"] {
+  --dot: #ffdf9a;
+}
+
+.root [data-in="ram"] {
+  --dot: #7fc4dd;
 }
 
 /* ---- steps ---- */
@@ -677,7 +744,7 @@
 }
 
 .item input,
-.card input,
+.pick input,
 .segments input {
   position: absolute;
   inset: 0;
@@ -975,32 +1042,84 @@
   text-decoration-color: currentColor;
 }
 
-/* ---- the PC is on: speed and AI settings ---- */
+/* ---- the PC is on: speed, AI models and settings ---- */
 
-.speed {
+.results {
+  --covers: left;
   z-index: 2;
   grid-area: 1 / 1 / 3 / 2;
   align-self: start;
-  max-width: 15em;
+  width: 15em;
   margin-left: calc(var(--edge) + var(--hole) + 36px);
-  padding-top: clamp(24px, 9vh, 90px);
+  padding-top: clamp(16px, 4.4vh, 56px);
   pointer-events: none;
-  transition: opacity 0.6s 0.6s, translate 0.8s 0.6s var(--ease);
 }
 
-.speed[inert] {
-  position: absolute;
-  opacity: 0;
-  translate: 0 14px;
-  transition: opacity 0.2s, translate 0s 0.2s;
+.speed {
+  animation: rise 0.8s 0.5s var(--ease) backwards;
 }
 
-.root[data-night] .speed {
-  --covers: left;
+.details {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  animation: rise 0.8s 0.65s var(--ease) backwards;
 }
 
-.speed button {
+.details :is(button, a, [popover]) {
   pointer-events: auto;
+}
+
+.details :is(dl, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.details dl {
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.details :is(dt, section > h4) {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.details dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.details ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.details li > button {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.details li > button:hover {
+  border-color: var(--ink);
+}
+
+.details > .link {
+  justify-self: start;
 }
 
 .figure {
@@ -1015,7 +1134,7 @@
 .figure strong {
   display: block;
   margin-left: -0.05em;
-  font-size: clamp(76px, 7.4vw, 136px);
+  font-size: clamp(64px, min(7vw, 11vh), 124px);
   font-weight: 600;
   letter-spacing: -0.05em;
   line-height: 0.95;
@@ -1028,73 +1147,107 @@
   line-height: 1.35;
 }
 
-.panel {
-  --covers: none;
-  position: absolute;
-  z-index: 3;
-  inset: 0 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  box-sizing: border-box;
-  width: clamp(370px, 30vw, 480px);
-  padding: 0 var(--edge) 24px 24px;
-  /* the settings scroll under this edge, not behind the price */
-  border-top: 84px solid #0b1c33;
-  background: #0b1c33;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  visibility: hidden;
-  translate: 100% 0;
-  transition: translate 0.7s var(--ease), visibility 0s 0.7s;
+.models {
+  background: var(--paper);
+  animation: rise 0.6s var(--ease) backwards;
 }
 
-.root[data-night] .panel {
-  --covers: right;
-  visibility: visible;
-  translate: 0 0;
-  transition: translate 0.9s 0.3s var(--ease), visibility 0s;
+.models .heading {
+  height: 100%;
 }
 
-.root .panel h3 {
-  font-size: 33px;
-}
-
-.cards {
+.legend {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  min-width: 0;
+  gap: 2px;
   margin: 0;
   padding: 0;
-  border: 0;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 1.35;
+  list-style: none;
 }
 
-.card {
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend [data-in="none"]::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--quiet);
+}
+
+.pick {
   position: relative;
   display: flex;
+  flex: 0 0 128px;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 16px;
-  border: 1.5px solid var(--line);
+  text-align: center;
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.25s, color 0.25s;
+  animation: rise 0.6s var(--ease) backwards;
 }
 
-.card:hover {
-  border-color: var(--ink);
+.weight {
+  box-sizing: content-box;
+  height: calc(var(--item) * 0.75);
+  max-height: 116px;
+  margin: 0 auto 4px;
+  fill: none;
+  stroke-linecap: round;
+  transition: scale 0.4s var(--ease);
 }
 
-.card:has(:checked),
+.weight path {
+  stroke: var(--dot);
+}
+
+.weight [data-in="none"] {
+  stroke: var(--quiet);
+}
+
+.weight [data-in="hole"] {
+  stroke: var(--paper);
+}
+
+.pick .tag {
+  min-height: 0;
+}
+
+.pick .name {
+  text-wrap: balance;
+}
+
+.pick .price {
+  margin-top: 2px;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.pick[data-tone="good"] .price {
+  color: var(--ink);
+}
+
+.pick[data-tone="misfit"] .name {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.pick:has(:checked) .tag,
 .segments label:has(:checked) {
   border-color: #fff;
   color: #0d2233;
   background: #fff;
 }
 
-.card:has(:checked) small {
+.pick:has(:checked) .tag > span {
   color: inherit;
-  opacity: 0.8;
+}
+
+@media (hover: hover) {
+  .pick:hover .weight {
+    scale: 1.1;
+  }
 }
 
 .name {
@@ -1102,11 +1255,13 @@
   overflow-wrap: anywhere;
 }
 
-.settings {
+.tuning .settings {
   display: grid;
-  flex: none;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 14px 16px;
+  border-color: var(--line);
+  scrollbar-width: thin;
+  animation: rise 0.8s 0.5s var(--ease) backwards;
 }
 
 .field {
@@ -1127,48 +1282,19 @@
   font-weight: 600;
 }
 
+.usage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
 .field small,
 .field output {
   font-variant-numeric: tabular-nums;
 }
 
-.field small {
-  min-height: 1.35em;
-}
-
-.field .over {
+.root .field .over {
   color: var(--alert);
-  font-weight: 600;
-}
-
-.boosts {
-  display: grid;
-  flex: none;
-  gap: 4px;
-  padding-top: 16px;
-  border-top: 1.5px solid var(--line);
-}
-
-.boosts h4 {
-  margin: 0 0 4px;
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.boosts ul {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.boosts li {
-  display: grid;
-  gap: 4px;
-}
-
-.boosts strong {
   font-weight: 600;
 }
 
@@ -1268,14 +1394,6 @@
   clip-path: inset(50%);
 }
 
-/* not enough room beside the PC: the speed goes above it */
-@media (max-width: 1360px) {
-  .root[data-night] .speed {
-    --covers: top;
-    padding-top: 24px;
-  }
-}
-
 /* the filters must fit beside the title */
 @media (min-width: 941px) and (max-width: 1280px) {
   .filters {
@@ -1292,7 +1410,29 @@
   }
 }
 
+@media (max-width: 1280px) {
+  .tuning .segments label {
+    padding: 0 5px;
+  }
+}
+
 @media (max-height: 800px) {
+  .tuning {
+    padding-top: 0;
+  }
+
+  .tuning .settings {
+    gap: 8px 16px;
+  }
+
+  .tuning :is(.segments label, select, input[type="text"]) {
+    min-height: 38px;
+  }
+
+  .tuning input[type="range"] {
+    height: 32px;
+  }
+
   .note {
     gap: 7px;
     padding: 12px 16px;
@@ -1451,7 +1591,7 @@
 
   /* the PC stays in sight above the settings, which scroll with the page */
   .root[data-night] {
-    grid-template: 50svh auto auto / minmax(0, 1fr);
+    grid-template: 50svh repeat(4, auto) / minmax(0, 1fr);
     height: auto;
     min-height: 100svh;
     overflow: visible;
@@ -1472,14 +1612,17 @@
     height: 50svh;
   }
 
-  .root[data-night] .speed {
-    max-width: none;
-    margin: 0;
-    padding: 64px var(--edge) 0;
+  .results {
+    display: contents;
   }
 
-  .root[data-night] .marks,
-  .speed > button {
+  .speed {
+    --covers: top;
+    padding: 64px var(--edge) 0;
+    pointer-events: none;
+  }
+
+  .root[data-night] .marks {
     display: none;
   }
 
@@ -1500,28 +1643,52 @@
     font-size: 18px;
   }
 
-  .root[data-night] .summary {
-    z-index: 1;
-    grid-area: 2 / 1;
-    padding-top: 16px;
-  }
-
-  .panel {
-    display: none;
-  }
-
-  .root[data-night] .panel {
+  .models {
     --covers: none;
-    position: static;
+    grid-area: 2 / 1;
+    padding-top: 8px;
+  }
+
+  .legend {
     display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .models .row {
+    touch-action: auto;
+  }
+
+  .weight {
+    height: 92px;
+  }
+
+  .tuning {
+    --covers: none;
     grid-area: 3 / 1;
-    width: auto;
-    padding: 12px var(--edge) 28px;
-    border-top: 0;
+    padding: 12px var(--edge) 0;
+  }
+
+  .tuning .settings {
+    padding: 0;
+    border: 0;
     overflow: visible;
   }
 
-  .panel :is(button, input, select, a) {
+  .details {
+    grid-area: 4 / 1;
+    margin: 0;
+    padding: 24px var(--edge) 8px;
+  }
+
+  .root[data-night] .summary {
+    grid-area: 5 / 1;
+    padding-bottom: 20px;
+  }
+
+  .root[data-night] :is(.tuning, .details, .models) :is(button, input, select, a) {
     scroll-margin-top: calc(50svh + 16px);
   }
 }
