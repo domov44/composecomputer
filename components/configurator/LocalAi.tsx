@@ -3,7 +3,7 @@
 import { useState, type ReactNode, type RefObject } from "react";
 import type { Counts, Part } from "@/lib/configurator";
 import {
-  cardPace, COMFORTABLE, compactContext, contextsOf, costPerMillion, DEFAULTS, estimate, expertsInRam, PRECISIONS,
+  cardPace, COMFORTABLE, compactContext, contextsOf, costPerMillion, DEFAULTS, estimate, expertsInRam, KWH_PRICE, PRECISIONS,
   promptSpeed, ramBandwidth, RESERVED, suggest, type Mode, type Model,
 } from "@/lib/localAi";
 import ModelShelf, { type ModelOption } from "./ModelShelf";
@@ -88,7 +88,7 @@ export default function LocalAi({ models, gpu, cpu, ram, bridge, counts, limits,
   const [wantedContext, setContext] = useState(DEFAULTS.context);
   const [mode, setMode] = useState(DEFAULTS.mode);
   const [share, setShare] = useState(DEFAULTS.share);
-  const [price, setPrice] = useState("0.18");
+  const [price, setPrice] = useState(String(KWH_PRICE));
 
   const vram = gpu?.vram ? { ...gpu.vram, pace: cardPace(gpu.vram.architecture, gpu.vram.type) } : null;
   const stickSize = ram?.stick.capacity;

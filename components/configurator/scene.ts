@@ -112,13 +112,15 @@ const easeIn = (k: number) => k * k;
 /** The shortest way between two directions. */
 const arc = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-export function createBuildScene({ canvas, backdrop, root, signal, onLoading, onPartError, onPick, onCarry, onDrop }: {
+export function createBuildScene({ canvas, backdrop, root, signal, glow = 1, onLoading, onPartError, onPick, onCarry, onDrop }: {
   canvas: HTMLCanvasElement;
   /** Behind the PC, for the dots. */
   backdrop: HTMLCanvasElement;
   /** Holds the page elements tied to the model: marks, pictures, and `data-covers`, which hide a side of the view. */
   root: HTMLElement;
   signal: AbortSignal;
+  /** How strong the light in the PC is, once it is on. */
+  glow?: number;
   onLoading: (loading: boolean) => void;
   onPartError: (name: string) => void;
   /** The visitor clicked a part in the PC. */
@@ -574,7 +576,7 @@ export function createBuildScene({ canvas, backdrop, root, signal, onLoading, on
     power = damp(power, powerGoal, 2.5, dt);
     for (const [value, target] of [[closed, closedGoal], [power, powerGoal]]) if (Math.abs(value - target) > 0.002) moving = true;
     for (const panel of glass) { panel.visible = closed > 0.01; panel.position.x = panel.userData.x - 0.3 * (1 - closed); }
-    lamp.intensity = power * 1.7;
+    lamp.intensity = power * 1.7 * glow;
     key.intensity = 3 - power * 1.5;
     scene.environmentIntensity = 1 - power * 0.45;
     for (const material of lights) material.emissiveIntensity = power * 5;

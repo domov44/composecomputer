@@ -43,11 +43,13 @@ type Picture = {
   goal: number;
   wait: number;
   stale: boolean;
+  /** Speed of its fans, in radians per second. */
+  spin: number;
 };
 
 /**
  * Draws the parts in the page: each `<canvas data-model="…glb" data-step="gpu">` gets a picture of its part, or its
- * line drawing with `data-look="sketch"`. They share the renderer of the scene, which must draw itself again after.
+ * line drawing with `data-look="sketch"`. `data-spin` is the speed of its fans, in radians per second. They share the renderer of the scene, which must draw itself again after.
  */
 export function createPictures({ root, renderer, scene, library, signal, wake, page = false }: {
   root: HTMLElement;
@@ -89,7 +91,7 @@ export function createPictures({ root, renderer, scene, library, signal, wake, p
     const { model: src = "", step = "", look = "" } = canvas.dataset;
     const picture: Picture = {
       canvas, src, look, stand: OTHER, model: null, sketch: null, size: new T.Vector3(),
-      yaw: look ? 0 : 1.1, goal: 0, wait, stale: false,
+      yaw: look ? 0 : 1.1, goal: 0, wait, stale: false, spin: 0,
     };
     pictures.set(canvas, picture);
     try {
@@ -129,7 +131,10 @@ export function createPictures({ root, renderer, scene, library, signal, wake, p
     const w = Math.round(width * ratio), h = Math.round(height * ratio);
     pose(picture);
     camera.aspect = width / height;
-    camera.position.set(0, studio.position.y, height / (2 * scaleOf(picture) * Math.tan(LENS / 2 * RADIANS)));
+    const scale = scaleOf(picture), standing = canvas.dataset.fit === "ground", tall = picture.size.y * scale;
+    /* the part stands on the bottom of its picture, and the page can put something on it */
+    if (standing) canvas.parentElement?.style.setProperty("--tall", `${Math.round(tall)}px`);
+    camera.position.set(0, studio.position.y + (standing ? (height - tall) / (2 * scale) : 0), height / (2 * scale * Math.tan(LENS / 2 * RADIANS)));
     camera.updateProjectionMatrix();
     renderer.setViewport(0, 0, width, height);
     renderer.setScissor(0, 0, width, height);
@@ -226,9 +231,19 @@ export function createPictures({ root, renderer, scene, library, signal, wake, p
     refresh() { for (const picture of pictures.values()) picture.stale = true; },
     /** Returns true if something was drawn, so the scene must be too. */
     draw(dt: number) {
-      let drawn = false;
+      let drawn = false, turning = false;
       for (const picture of pictures.values()) {
         if (!picture.model) continue;
+        const { canvas, model: { fans } } = picture, spin = Number(canvas.dataset.spin ?? 0);
+        if (fans && (spin || picture.spin)) {
+          turning = true;
+          picture.spin += (spin - picture.spin) * (1 - Math.exp(-1.5 * dt));
+          const { top, bottom } = canvas.getBoundingClientRect();
+          if (bottom > 0 && top < innerHeight) {
+            for (const fan of fans) fan.rotateZ(-picture.spin * dt);
+            picture.stale = true;
+          }
+        }
         const away = picture.goal - picture.yaw;
         if (!picture.stale && !away) continue;
         if ((picture.wait -= dt) > 0) { drawn = true; continue; }
@@ -250,7 +265,7 @@ export function createPictures({ root, renderer, scene, library, signal, wake, p
         renderer.setScissorTest(false);
         renderer.setViewport(0, 0, width, height);
       }
-      return drawn;
+      return drawn || turning;
     },
     /** Where a part stands on the shelf, in client pixels, or null when it is not in sight. */
     locate(src: string, turnTo: T.Quaternion) {

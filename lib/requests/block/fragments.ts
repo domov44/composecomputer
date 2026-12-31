@@ -26,3 +26,26 @@ export const BLOCK_HERO_MODEL = `
     secondaryLink { title url target }
   }
 `;
+
+/* WPGraphQL returns 10 entries when no number is given. */
+export const BLOCK_CARD_DEPTHS = `
+  ... on BlocksContentCardDepthsLayout {
+    title
+    text
+    cards(first: 20) { nodes { ... on Component { slug } } }
+    firstCard(first: 1) { nodes { ... on Component { slug } } }
+    models(first: 20) { nodes { ... on AiModel { slug } } }
+    note
+  }
+`;
+
+export const BLOCK_DEEP_BUILD = `
+  ... on BlocksContentDeepBuildLayout {
+    title
+    text
+    buildLink
+    buttonLabel
+    secondaryLink { title url target }
+    note
+  }
+`;
