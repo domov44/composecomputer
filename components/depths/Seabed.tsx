@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Build, Placement } from "../configurator/scene";
 import styles from "../block/DeepBuild.module.css";
+import Crab from "./Crab";
 
 /** Blades of a plant, from left to right. */
 const PLANTS = [[60, 760, 1.2], [650, 726, 0.9], [715, 806, 1.1], [1372, 726, 1.4], [1325, 800, 0.8]];
 
 export default function Seabed({ parts, rack, label, children }: { parts: Placement[]; rack: Build["rack"]; label: string; children: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), backdrop = useRef<HTMLCanvasElement>(null);
+  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), backdrop = useRef<HTMLCanvasElement>(null), water = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   /* the server sends a new list on each refresh, for the same PC */
   const latest = useRef({ parts, rack });
@@ -20,8 +21,9 @@ export default function Seabed({ parts, rack, label, children }: { parts: Placem
       if (seen) scene?.update({ ...latest.current, focus: null, complete: true });
     };
     const start = async () => {
-      const { createBuildScene } = await import("../configurator/scene");
+      const [{ createBuildScene }, { createWater }] = await Promise.all([import("../configurator/scene"), import("./water")]);
       if (signal.aborted) return;
+      createWater({ root: element, canvas: water.current!, signal });
       scene = createBuildScene({
         canvas: canvas.current!, backdrop: backdrop.current!, root: element, signal, glow: 5,
         onLoading: () => {}, onPartError: () => setFailed(true), onPick: () => {}, onCarry: () => {}, onDrop: () => false,
@@ -60,11 +62,9 @@ export default function Seabed({ parts, rack, label, children }: { parts: Placem
         <path fill="#28505a" d="M0 742 240 700 520 736 800 690 1080 716 1440 676V900H0Z" />
         <path fill="#2f5a62" d="M0 742 240 700 200 900H0ZM520 736 800 690 760 900H470ZM1080 716 1440 676V900H1130Z" />
       </svg>
-      <svg className={styles.rock} viewBox="0 0 180 660" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 0H140L165 180 140 330 178 480 160 660H0Z" />
-        <path data-face d="M0 90 165 180 140 330 40 420ZM0 560 178 480 160 660H0Z" />
-      </svg>
-      <div className={styles.glow} aria-hidden />
+      <svg className={styles.crab} viewBox="-62 -52 124 74" aria-hidden><Crab /></svg>
+      <div className={styles.glow} data-lamp={0.45} data-halo={420} aria-hidden />
+      <canvas ref={water} className={styles.water} aria-hidden />
       <canvas ref={canvas} className={styles.canvas} role="img" aria-label={label} />
       {PLANTS.map(([x, y, size], plant) => (
         <svg key={x} className={styles.plant} data-aside={x < 1350 || undefined} viewBox="-30 -130 90 135" style={{ left: `${x / 14.4}%`, top: `${y / 9}%`, width: 90 * size }} aria-hidden>

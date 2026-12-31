@@ -12,6 +12,7 @@
 
 .plankton,
 .ground,
+.water,
 .canvas {
   position: absolute;
   inset: 0;
@@ -23,22 +24,19 @@
   opacity: 0.5;
 }
 
+.water {
+  pointer-events: none;
+}
+
 .canvas {
   touch-action: pan-y;
 }
 
-/* it continues the rock of the section above */
-.rock {
+.crab {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: clamp(36px, 12.5vw, 180px);
-  height: 74%;
-  fill: #123646;
-}
-
-.rock [data-face] {
-  fill: #1b4757;
+  bottom: 9%;
+  left: 43%;
+  width: clamp(70px, 7vw, 120px);
 }
 
 .glow {
@@ -147,11 +145,16 @@
     height: 900px;
   }
 
+  .crab {
+    bottom: 14px;
+    left: 20px;
+  }
+
   .copy {
     --covers: top;
     top: 40px;
     right: 20px;
-    left: 56px;
+    left: 20px;
     width: auto;
   }
 

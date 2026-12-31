@@ -1,8 +1,8 @@
 /** Place in % of the width: `x` on a large screen, `narrow` on a small one. */
 export type Place = { x: number; narrow: number };
 
-/* Three cards side by side. Each new row moves a little, so its cables do not cross the names above. */
-const COLUMNS = [16, 28.8, 42], ROWS = [0, 4.6, -4.6], NARROW = [20, 24, 28];
+/* Three cards side by side. Each new row moves a little, so its pots are not right under the ones above. */
+const COLUMNS = [12.5, 29.5, 46.5], ROWS = [0, 1.5, -1.5], NARROW = [25, 26, 27];
 
 /** Place of a graphics card, from its rank by memory. */
 export const placeOfCard = (rank: number): Place =>
