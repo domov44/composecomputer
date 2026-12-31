@@ -34,7 +34,9 @@ npm run build
 | `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, calcule les quantités, lit et écrit la config dans l'URL |
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |
 | `lib/specSheet.ts` | Tous les champs affichés sur la fiche d'un composant, avec leur nom en anglais, leur unité et leur section, les dimensions cotées et les valeurs comparées |
-| `lib/shelf.ts` | Filtres et tri du carrousel, affichés au-delà de 12 pièces. La marque de la puce vient de `gpuArchitecture` : ajoute une nouvelle architecture dans `MAKERS` |
+| `lib/cluster.ts` | Regroupe sous un cercle numéroté les pièces trop proches sur les lignes de comparaison d'une fiche |
+| `lib/shelf.ts` | Filtres et tri des pièces. `FILTERS` donne ceux de chaque catégorie, pour `/components` et pour le configurateur, et sous `ALL` ceux que plusieurs catégories partagent : les choix viennent des fiches, et un filtre qui ne trie rien est caché, comme la mémoire une fois le socket AM4 choisi. Dans le configurateur, les cartes graphiques gardent leurs propres boutons au-delà de 12 pièces. La marque de la puce vient de `gpuArchitecture` : ajoute une nouvelle architecture dans `MAKERS` |
+| `lib/search.ts` | Recherche par mots, commune à `/components`, à la fiche d'un composant et au configurateur |
 | `lib/localAi.ts` | Estimations de tokens/s, avec leurs sources en commentaire |
 
 `wordpress/acf/blocks.json` est l'export ACF des blocs de page seulement. Les autres champs n'existent que dans WordPress.
@@ -73,6 +75,8 @@ Sur une carte mère à plusieurs processeurs, un socket vide désactive sa part 
 3. Enregistre d'abord la fiche avec sa catégorie et sa marque : les champs techniques n'apparaissent qu'ensuite. Remplis-les, puis enregistre à nouveau.
 4. Prends comme modèle une fiche de la même catégorie. Les prix sont en USD, car le site n'additionne pas deux devises.
 5. Relis la fiche par GraphQL. L'introspection est désactivée : les noms des champs sont dans `lib/requests/component.ts`.
+
+Pour un processeur, remplis `cpuBenchmarkName` avec « PassMark », `cpuBenchmarkSingle` avec son « Single Thread Rating », et `cpuBenchmarkSource`. La fiche en tire une estimation de l'IPC : le score divisé par la fréquence boost. Elle ne compare que les processeurs qui ont le même test.
 
 Si la catégorie ou le format de la pièce n'est pas encore géré par le site en ligne, laisse la fiche en brouillon jusqu'au déploiement du code : une catégorie inconnue devient une étape obligatoire.
 

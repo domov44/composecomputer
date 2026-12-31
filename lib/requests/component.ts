@@ -134,6 +134,7 @@ async function getAll<Entry>(name: string, fields: string): Promise<Entry[]> {
 export type BuildComponent = {
   slug: string;
   title: string;
+  componentBrands: { nodes: { name: string }[] } | null;
   componentCategories: { nodes: { name: string; slug: string }[] } | null;
   componentGeneral: {
     commercialName: string | null;
@@ -150,6 +151,7 @@ export type BuildComponent = {
     cpuMemorySpeedMts: number | null;
     /** Four sticks on a desktop processor: the official speed is lower. */
     cpuMemorySpeedTwoPerChannelMts: number | null;
+    cpuCoreCount: number | null;
     cpuTdpW: number | null;
     cpuMemoryBandwidthGbs: number | null;
     cpuMemoryChannels: number | null;
@@ -220,6 +222,7 @@ export async function getBuildComponents(): Promise<BuildComponent[]> {
   return getAll("GetBuildComponents", `
     slug
     title
+    componentBrands { nodes { name } }
     componentCategories { nodes { name slug } }
     componentGeneral {
       commercialName
@@ -229,7 +232,7 @@ export async function getBuildComponents(): Promise<BuildComponent[]> {
       currency
       model3dGlb { node { mediaItemUrl } }
     }
-    componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuMemorySpeedTwoPerChannelMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
+    componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuMemorySpeedTwoPerChannelMts cpuCoreCount cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
     componentMotherboard { motherboardSocket motherboardSocketCount motherboardFormFactor motherboardMemoryType
       motherboardDimmCount motherboardMemoryMaxGb motherboardEccUnbuffered motherboardEccRegistered motherboardPcieX16Count
     }

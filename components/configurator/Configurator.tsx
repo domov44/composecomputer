@@ -8,13 +8,14 @@ import {
 } from "@/lib/configurator";
 import { archivo, sofia } from "@/lib/fonts";
 import type { Model } from "@/lib/localAi";
-import { compare, matches, NO_FILTERS, worthFiltering } from "@/lib/shelf";
+import { compare, filtersFor, keeps, matches, NO_FILTERS, worthFiltering } from "@/lib/shelf";
+import { search } from "@/lib/search";
 import BuildStage from "./BuildStage";
 import LocalAi from "./LocalAi";
 import PartNote from "./PartNote";
 import Picture from "./Picture";
 import Shelf, { type Option } from "./Shelf";
-import ShelfFilters from "./ShelfFilters";
+import ShelfFilters, { NO_CHOICE, StepFilters, type StepChoice } from "./ShelfFilters";
 import { useBuild } from "./useBuild";
 import styles from "./Configurator.module.css";
 
@@ -76,6 +77,9 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   const [fresh, setFresh] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [filters, setFilters] = useState(NO_FILTERS);
+  /* the filters of the other steps, by step */
+  const [choices, setChoices] = useState<Record<string, StepChoice>>({});
+  const [queries, setQueries] = useState<Record<string, string>>({});
   const root = useRef<HTMLElement>(null);
   const rail = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -93,8 +97,15 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
     // A part that is already in stays selectable, so it can be seen and removed.
     return { option, count, price: priceOf(step.id, option, count), found, checked, impossible: !checked && found[0]?.level === "blocking" };
   });
-  const filtered = worthFiltering(step.parts);
-  const shelf = (filtered ? options.filter(({ option }) => matches(option, filters)).sort((a, b) => compare(a.option, b.option, filters.sort)) : [...options])
+  /* there are many graphics cards: they have their own filters */
+  const cards = step.id === "gpu" && worthFiltering(step.parts);
+  const choice = choices[step.id] ?? NO_CHOICE;
+  const filtered = cards || filtersFor(step.id, step.parts, choice.chosen).length > 0;
+  const sort = cards ? filters.sort : choice.sort;
+  const query = queries[step.id] ?? "";
+  const kept = search(options.filter(({ option }) => (cards ? matches(option, filters) : keeps(step.id, option, choice.chosen))), query,
+    ({ option }) => [option.brand, option.name, option.slug, ...option.specs].join(" "));
+  const shelf = (sort ? kept.sort((a, b) => compare(a.option, b.option, sort)) : kept)
     .sort((a, b) => Number(a.impossible) - Number(b.impossible));
   const trial = options.find(({ option, checked }) => !checked && option.slug === tried);
   const placed = options.find(({ checked }) => checked);
@@ -130,6 +141,18 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
     else url.searchParams.delete("config");
     writeCounts(url.searchParams, settled, quantities(steps, settled, amounts).counts);
     window.history.replaceState(null, "", url.href.replaceAll("%2C", ","));
+  }
+  /* the order stays */
+  function clearFilters() {
+    lookFor("");
+    if (cards) setFilters({ ...NO_FILTERS, sort: filters.sort });
+    else setChoices({ ...choices, [step.id]: { ...choice, chosen: {} } });
+  }
+
+  function lookFor(value: string) {
+    // The part under the pointer may leave the shelf.
+    setTried(null);
+    setQueries({ ...queries, [step.id]: value });
   }
   const setCount = (value: number) => change(selection, { ...wanted, [step.id]: value });
 
@@ -253,8 +276,10 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
       {!done && (
         <Shelf key={step.id} step={step} heading={heading} options={shelf} onTry={setTried}
           title={<>Pick the <span>{inline(step.label)}</span></>} hint="Click one, or drag it into the PC."
-          onChoose={choose} order={filtered ? filters : null}
-          filters={filtered && <ShelfFilters parts={step.parts} filters={filters} onChange={setFilters} />} />
+          onChoose={choose} order={JSON.stringify([query, cards ? filters : choice])}
+          filters={filtered && (cards
+            ? <ShelfFilters parts={step.parts} query={query} onSearch={lookFor} onClear={clearFilters} filters={filters} onChange={setFilters} />
+            : <StepFilters step={step} query={query} onSearch={lookFor} onClear={clearFilters} choice={choice} onChange={(value) => setChoices({ ...choices, [step.id]: value })} />)} />
       )}
 
       <div className={styles.side} data-covers hidden={done}>
@@ -299,7 +324,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
         </p>
         <div className={styles.tools} inert={chosen.length === 0}>
           <button type="button" onClick={copyLink}>{copied ? "Link copied" : "Copy link"}</button>
-          <button type="button" className={styles.reset} onClick={() => { change({}, DEFAULT_COUNTS); setFilters(NO_FILTERS); go(steps[0].id); }}>
+          <button type="button" className={styles.reset} onClick={() => { change({}, DEFAULT_COUNTS); setFilters(NO_FILTERS); setChoices({}); setQueries({}); go(steps[0].id); }}>
             <svg viewBox="0 0 24 24" aria-hidden><path d="M5.2 8.2A8 8 0 1 1 4 12.6M4.6 3.6v4.9h4.9" /></svg>
             Reset
           </button>
