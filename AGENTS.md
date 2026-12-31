@@ -29,7 +29,7 @@ npm run build
 | `components/lighthouse/` | Scène 3D du hero |
 | `components/configurator/Configurator.tsx` | Interface du configurateur : étapes, choix, prix |
 | `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` |
-| `components/configurator/LocalAi.tsx` | Résultats en IA locale |
+| `components/configurator/LocalAi.tsx` | Résultats en IA locale et réglages, une fois le PC allumé. `ModelShelf.tsx` est l'étagère des modèles : un point par Go, en VRAM, en RAM ou en trop |
 | `lib/requests/` | Requêtes GraphQL, une par type de contenu |
 | `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, calcule les quantités, lit et écrit la config dans l'URL |
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |

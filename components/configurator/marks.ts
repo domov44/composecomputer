@@ -53,7 +53,7 @@ export function createMarks(root: HTMLElement, canvas: HTMLCanvasElement) {
         if (!seen) continue;
         mark.style.translate = `${spot.x.toFixed(1)}px ${spot.y.toFixed(1)}px`;
         const name = mark.firstElementChild;
-        if (name && mark.matches("[data-hover], :hover")) mark.toggleAttribute("data-flip", spot.x + 30 + name.clientWidth > width - right);
+        if (name && mark.matches("[data-hover], [data-in], :hover")) mark.toggleAttribute("data-flip", spot.x + 30 + name.clientWidth > width - right);
       }
       const led = note.width > 0 && focus !== null && project(focus);
       let path = "";
