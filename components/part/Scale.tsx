@@ -30,7 +30,7 @@ export default function Scale({ slug, label, scale: { low, high, points } }: { s
   }
 
   return (
-    <div className={styles.scale} role="group" tabIndex={0} aria-label={`${label} : les autres pièces du site, de ${low} à ${high}. Flèches pour parcourir, Entrée pour ouvrir.`}
+    <div className={styles.scale} role="group" tabIndex={0} aria-label={`${label}: the other parts of the site, from ${low} to ${high}. Arrow keys to browse, Enter to open.`}
       onPointerMove={point} onPointerDown={point} onPointerLeave={() => setSeen(null)} onBlur={() => setSeen(null)} onKeyDown={key}
       onClick={open} data-open={(near && near.slug !== slug) || undefined}>
       <div className={styles.track}>
