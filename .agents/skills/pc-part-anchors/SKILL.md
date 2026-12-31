@@ -13,17 +13,17 @@ Avant de modéliser, télécharge la référence du même type et regarde-la sou
 
 | Type | Référence | Triangles |
 |---|---|---|
-| `motherboard` | [Gigabyte B650M D3HP AX](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gigabyte-b650m-d3hp-ax-all-slots.glb) (micro-ATX) | 14 000 |
-| `motherboard` de serveur | [Dell C4130](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/dell-poweredge-c4130-motherboard-anchors.glb) (2 processeurs, 16 barrettes), [ASRock Rack ROMED8-2T](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/asrock-rack-romed8-2t-anchors.glb) (ATX, 7 ports PCIe) | 18 000 à 25 000 |
-| `cpu` | [Ryzen 7 9800X3D](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/amd-ryzen-7-9800x3d-anchors.glb) | 12 000 |
-| `gpu` | [RTX 5090 FE](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/RTX-5090-FE-v2-anchors.glb), [MSI GTX 1080 Ti GAMING X TRIO](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/msi-geforce-gtx-1080-ti-gaming-x-trio-anchors.glb) (capot à 3 ventilateurs) | 21 000 à 27 000 |
-| `ram` | [Trident Z5](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gskill-trident-z5-ddr5-8000-cl36-cartoon-anchors.glb), [Trident Z5 Neo](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/gskill-trident-z5-neo-ddr5-6000-cl30-1x16gb-anchors.glb) | 800, plus une texture |
-| `case` | [Corsair 4000D](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/corsair-4000d-airflow-cartoon-3fans-anchors.glb) | 6 000 |
-| `case` rack | [Dell PowerEdge C4130](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/dell-poweredge-c4130-anchors.glb) (1U), [SilverStone RM44](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/silverstone-rm44-anchors.glb) (4U) | 12 000 |
-| `psu` | [Corsair RM850x](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/corsair-rm850x-cartoon-anchors.glb) | 7 000, plus des textures |
-| `pcie-switch` | [Switch du Dell C4130](https://www.template.ronanscotet.com/wp-content/uploads/2026/12/dell-c4130-gpu-switch-board-anchors.glb) | 8 000 |
+| `motherboard` | Gigabyte B650M D3HP AX (`2026/12/gigabyte-b650m-d3hp-ax-v2-anchors.glb`) (micro-ATX) | 14 000 |
+| `motherboard` de serveur | Dell C4130 (`2026/12/dell-poweredge-c4130-motherboard-anchors.glb`) (2 processeurs, 16 barrettes), ASRock Rack ROMED8-2T (`2026/12/asrock-rack-romed8-2t-anchors.glb`) (ATX, 7 ports PCIe) | 18 000 à 25 000 |
+| `cpu` | Ryzen 7 9800X3D (`2026/12/amd-ryzen-7-9800x3d-anchors.glb`) | 12 000 |
+| `gpu` | RTX 5090 FE (`2026/12/RTX-5090-FE-v2-anchors.glb`), MSI GTX 1080 Ti GAMING X TRIO (`2026/12/msi-geforce-gtx-1080-ti-gaming-x-trio-anchors.glb`) (capot à 3 ventilateurs) | 21 000 à 27 000 |
+| `ram` | Trident Z5 (`2026/12/gskill-trident-z5-ddr5-8000-cl36-cartoon-anchors.glb`), Trident Z5 Neo (`2026/12/gskill-trident-z5-neo-ddr5-6000-cl30-1x16gb-anchors.glb`) | 800, plus une texture |
+| `case` | Corsair 4000D (`2026/12/corsair-4000d-airflow-rear-fit-anchors.glb`) | 6 000 |
+| `case` rack | Dell PowerEdge C4130 (`2026/12/dell-poweredge-c4130-anchors.glb`) (1U), SilverStone RM44 (`2026/12/silverstone-rm44-anchors.glb`) (4U) | 12 000 |
+| `psu` | Corsair RM850x (`2026/12/corsair-rm850x-cartoon-anchors.glb`) | 7 000, plus des textures |
+| `pcie-switch` | Switch du Dell C4130 (`2026/12/dell-c4130-gpu-switch-board-anchors.glb`) | 8 000 |
 
-Si un lien ne marche plus, prends le GLB actuel dans la fiche de la pièce.
+Les fichiers sont sur WordPress : ajoute leur chemin après `/wp-content/uploads/`, à l'adresse de `NEXT_PUBLIC_WORDPRESS_API_URL` dans `.env.local`. Si l'un d'eux n'existe plus, prends le GLB actuel dans la fiche de la pièce.
 
 - **Style** : cartoon propre. Volumes simples et nets, arêtes biseautées, couleurs unies avec peu de matériaux, reflets doux. Ni photo plaquée, ni usure, ni bruit. Gris très foncé plutôt que noir pur, qui devient illisible.
 - **Détail** : la pièce se reconnaît au premier regard. Modélise ce qui la distingue (forme du capot, ventilateurs, grilles, connecteurs, contacts dorés, vis visibles) et ses vrais logos et textes, lisibles et bien orientés. L'arrière et le dessous comptent aussi. Laisse de côté ce qui ne se voit pas à la taille du configurateur.
@@ -127,7 +127,7 @@ Le site tourne le processeur par quarts de tour, jusqu'à ce que `plug_pin_1` to
 
 Sans l'un des deux ancrages, le site pose le processeur sans le tourner.
 
-Contrôle le port PCIe d'une carte mère : les équerres du boîtier sont espacées de 20,32 mm. Par rapport au `plug`, `slot_gpu` doit donc tomber vers z = 10,9 ou 31,2 mm, et `slot_gpu_2` un multiple de 20,32 mm plus bas (92,2 mm sur l'ASRock B450, 112,5 mm sur l'ASUS X870E). Si ce n'est pas le cas, le port est mal placé sur le modèle : corrige sa géométrie, pas seulement l'ancrage. La MSI B650 du site a ce défaut (41 mm), ne la prends pas comme repère.
+Contrôle le port PCIe d'une carte mère : les équerres du boîtier sont espacées de 20,32 mm. Par rapport au `plug`, `slot_gpu` doit donc tomber vers z = 10,9 ou 31,2 mm, et `slot_gpu_2` un multiple de 20,32 mm plus bas (92,2 mm sur l'ASRock B450, 112,5 mm sur l'ASUS X870E). Si ce n'est pas le cas, le port est mal placé sur le modèle : corrige sa géométrie, pas seulement l'ancrage.
 
 Seuls ces types et ces noms sont lus par le site. Pour une autre pièce (ventirad, SSD…), dis-le à l'utilisateur au lieu d'inventer un nom.
 

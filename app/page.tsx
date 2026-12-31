@@ -12,7 +12,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const ogImage = page?.featuredImage?.node?.sourceUrl || '/images/ronanscotet_website.png';
 
   return {
-    metadataBase: new URL('https://www.template.ronanscotet.com'),
     title,
     description,
     openGraph: {
