@@ -17,7 +17,7 @@ const ROOM: Record<string, [number, number]> = {
 const COLUMNS = [["case"], ["motherboard"], ["gpu", "pcie-switch"], ["cpu", "ram", "psu"]];
 
 type Order = "newest" | "cheapest" | "dearest" | "name";
-const ORDERS: [Order, string][] = [["newest", "Derniers ajouts"], ["cheapest", "Prix croissant"], ["dearest", "Prix décroissant"], ["name", "Nom"]];
+const ORDERS: [Order, string][] = [["newest", "Newest"], ["cheapest", "Lowest price"], ["dearest", "Highest price"], ["name", "Name"]];
 
 const severalOf = (step: Step) => KINDS[step.id]?.[1] ?? step.label;
 
@@ -25,25 +25,25 @@ const severalOf = (step: Step) => KINDS[step.id]?.[1] ?? step.label;
 function figuresOf(id: string, { facts, holds, rack, stick, vram, watts }: Part) {
   const amount = (value: number | null | undefined, unit: string) => (value ? formatNumber(value, unit) : null);
   const figures: Record<string, (string | null | undefined)[]> = {
-    case: [rack ? "Rack" : "Tour", facts.boardSizes.join(", ")],
+    case: [rack ? "Rack" : "Tower", facts.boardSizes.join(", ")],
     motherboard: [facts.socket, facts.boardSize, facts.memory.join(", ")],
     cpu: [facts.socket, facts.memory.join(", "), amount(watts, "W")],
-    ram: [amount(stick.capacity, "Go"), facts.memory[0], amount(stick.speed, "MT/s")],
-    gpu: [amount(vram?.capacity, "Go"), amount(vram?.bandwidth, "Go/s")],
+    ram: [amount(stick.capacity, "GB"), facts.memory[0], amount(stick.speed, "MT/s")],
+    gpu: [amount(vram?.capacity, "GB"), amount(vram?.bandwidth, "GB/s")],
     psu: [amount(facts.power, "W"), facts.psuSizes.join(", ")],
-    "pcie-switch": [holds.gpu ? `${holds.gpu} cartes graphiques` : null],
+    "pcie-switch": [holds.gpu ? `${holds.gpu} graphics cards` : null],
   };
   return (figures[id] ?? []).filter(Boolean).join(", ");
 }
 
 function priceOf({ price, launchPrice }: Part) {
-  if (!price) return "Pas encore de prix";
-  return formatPrice(price.amount, price.currency) + (launchPrice && price.amount ? " au lancement" : "");
+  if (!price) return "No price yet";
+  return formatPrice(price.amount, price.currency) + (launchPrice && price.amount ? " at launch" : "");
 }
 
 function sorted(parts: Part[], order: Order) {
   if (order === "newest") return parts;
-  return [...parts].sort((a, b) => (order === "name" ? a.name.localeCompare(b.name, "fr", { numeric: true }) : compare(a, b, order)));
+  return [...parts].sort((a, b) => (order === "name" ? a.name.localeCompare(b.name, "en", { numeric: true }) : compare(a, b, order)));
 }
 
 /** Every part of the site. The ones at the top share the same scale, and choose the category. */
@@ -95,10 +95,10 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
       <header className={styles.hero} style={{ "--metres": metres, "--columns": columns.length } as CSSProperties}>
         <canvas ref={backdrop} className={styles.dots} aria-hidden />
         <p className={styles.top}>
-          <Link href="/">Accueil</Link>
-          <Link href="/build">Composer un PC</Link>
+          <Link href="/">Home</Link>
+          <Link href="/build">Make your build</Link>
         </p>
-        <h1>Tous les composants</h1>
+        <h1>All parts</h1>
         <div className={styles.lineup}>
           {columns.map((column) => <div key={column[0].step.id}>{column.map(({ step, part, room: [width, height] }) => (
             <button key={step.id} type="button" data-part={part.slug} aria-pressed={kind === step.id} onClick={() => choose(kind === step.id ? null : step.id)}
@@ -108,35 +108,35 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
             </button>
           ))}</div>)}
         </div>
-        <p className={styles.ruler}><i />10 cm, toutes les pièces sont à la même échelle</p>
+        <p className={styles.ruler}><i />10 cm, every part is at the same scale</p>
       </header>
 
       <div ref={list} className={styles.list}>
         <div className={styles.tools}>
-          <div className={styles.kinds} role="group" aria-label="Type de pièce">
-            <button type="button" aria-pressed={!kind} onClick={() => choose(null)}>Tout</button>
+          <div className={styles.kinds} role="group" aria-label="Kind of part">
+            <button type="button" aria-pressed={!kind} onClick={() => choose(null)}>All</button>
             {steps.map((step) => (
               <button key={step.id} type="button" aria-pressed={kind === step.id} onClick={() => choose(step.id)}>{severalOf(step)}</button>
             ))}
           </div>
           <div className={styles.fields}>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Chercher une pièce" aria-label="Chercher une pièce" />
-            <select value={order} onChange={(event) => setOrder(event.target.value as Order)} aria-label="Trier">
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search for a part" aria-label="Search for a part" />
+            <select value={order} onChange={(event) => setOrder(event.target.value as Order)} aria-label="Sort">
               {ORDERS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
             {kind === "gpu" && (
               <>
-                <select value={filters.maker ?? ""} onChange={(event) => setFilters({ ...filters, maker: event.target.value || null })} aria-label="Marque de la puce">
-                  <option value="">Toutes les puces</option>
+                <select value={filters.maker ?? ""} onChange={(event) => setFilters({ ...filters, maker: event.target.value || null })} aria-label="Chip brand">
+                  <option value="">All chips</option>
                   {makersIn(cards, NO_FILTERS).map(({ name }) => <option key={name}>{name}</option>)}
                 </select>
-                <select value={filters.vram} onChange={(event) => setFilters({ ...filters, vram: Number(event.target.value) })} aria-label="Mémoire vidéo">
-                  <option value={0}>Toute mémoire</option>
-                  {VRAM_STEPS.map((size) => <option key={size} value={size}>{size} Go et plus</option>)}
+                <select value={filters.vram} onChange={(event) => setFilters({ ...filters, vram: Number(event.target.value) })} aria-label="Video memory">
+                  <option value={0}>Any memory</option>
+                  {VRAM_STEPS.map((size) => <option key={size} value={size}>{size} GB or more</option>)}
                 </select>
               </>
             )}
-            <p role="status">{count === 0 ? "Aucune pièce trouvée" : `${count} ${count > 1 ? "pièces" : "pièce"}`}</p>
+            <p role="status">{count === 0 ? "No parts found" : `${count} ${count > 1 ? "parts" : "part"}`}</p>
           </div>
         </div>
 

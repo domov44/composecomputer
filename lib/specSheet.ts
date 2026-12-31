@@ -1,6 +1,6 @@
 /*
  * What the page of a part shows, and the WordPress fields it reads. A new ACF field only needs a line here: the query is
- * made from these lists. `gpuAi.` goes into the group of that name. Labels are in French, like the page.
+ * made from these lists. `gpuAi.` goes into the group of that name.
  */
 
 /** Name of the field in GraphQL, label, and unit. A list of fields instead of the unit is a repeated row. */
@@ -8,332 +8,331 @@ type Field = readonly [name: string, label: string, more?: string | readonly Fie
 type Section = { title: string; fields: readonly Field[] };
 type Sheet = Record<string, unknown>;
 
-/** The categories in French, for one part and for several: the names in WordPress are short and in English. */
+/** The categories in full, for one part and for several: the names in WordPress are short. */
 export const KINDS: Record<string, [one: string, several: string]> = {
-  case: ["Boîtier", "Boîtiers"], motherboard: ["Carte mère", "Cartes mères"], cpu: ["Processeur", "Processeurs"], ram: ["Mémoire", "Mémoire"],
-  "pcie-switch": ["Switch PCIe", "Switchs PCIe"], gpu: ["Carte graphique", "Cartes graphiques"], psu: ["Alimentation", "Alimentations"],
+  case: ["Case", "Cases"], motherboard: ["Motherboard", "Motherboards"], cpu: ["Processor", "Processors"], ram: ["Memory", "Memory"],
+  "pcie-switch": ["PCIe switch", "PCIe switches"], gpu: ["Graphics card", "Graphics cards"], psu: ["Power supply", "Power supplies"],
 };
 
-const SOURCES = "Notes et sources";
-const AI = "Intelligence artificielle";
+const SOURCES = "Notes and sources";
+const AI = "AI";
 
 const AI_COMMON: Field[] = [
-  ["gpuAi.aiAccelerationSupported", "Accélération IA"], ["gpuAi.aiArchitecture", "Architecture IA"],
-  ["gpuAi.aiComputeUnits", "Unités de calcul IA"], ["gpuAi.aiComputeUnitType", "Type d’unités"],
-  ["gpuAi.aiAccelerationGeneration", "Génération"],
+  ["gpuAi.aiAccelerationSupported", "AI acceleration"], ["gpuAi.aiArchitecture", "AI architecture"],
+  ["gpuAi.aiComputeUnits", "AI compute units"], ["gpuAi.aiComputeUnitType", "Unit type"],
+  ["gpuAi.aiAccelerationGeneration", "Generation"],
 ];
 const AI_MEMORY: Field[] = [
-  ["gpuAi.aiMemoryCapacityGb", "Mémoire pour l’IA", "Go"], ["gpuAi.aiMemoryBandwidthGbs", "Débit mémoire", "Go/s"],
-  ["gpuAi.aiMemoryBandwidthType", "Type de débit"], ["gpuAi.aiCacheBandwidthGbs", "Débit du cache", "Go/s"],
-  ["gpuAi.aiSharedMemoryKb", "Mémoire partagée", "Ko"], ["gpuAi.aiBandwidthSource", "Source du débit"],
+  ["gpuAi.aiMemoryCapacityGb", "Memory for AI", "GB"], ["gpuAi.aiMemoryBandwidthGbs", "Memory bandwidth", "GB/s"],
+  ["gpuAi.aiMemoryBandwidthType", "Bandwidth type"], ["gpuAi.aiCacheBandwidthGbs", "Cache bandwidth", "GB/s"],
+  ["gpuAi.aiSharedMemoryKb", "Shared memory", "KB"], ["gpuAi.aiBandwidthSource", "Bandwidth source"],
 ];
 
 const GROUPS: Record<string, Section[]> = {
   componentGeneral: [
-    { title: "Produit", fields: [
-      ["commercialName", "Nom commercial"], ["modelNumber", "Numéro de modèle"], ["productFamily", "Famille"], ["generation", "Génération"],
-      ["releaseDate", "Date de sortie"], ["marketStatus", "Disponibilité"], ["manufacturerSku", "Référence fabricant"], ["ean", "EAN"],
-      ["manufacturerUrl", "Page du fabricant"], ["shortDescription", "Présentation"],
+    { title: "Product", fields: [
+      ["commercialName", "Trade name"], ["modelNumber", "Model number"], ["productFamily", "Family"], ["generation", "Generation"],
+      ["releaseDate", "Release date"], ["marketStatus", "Availability"], ["manufacturerSku", "Manufacturer SKU"], ["ean", "EAN"],
+      ["manufacturerUrl", "Manufacturer page"], ["shortDescription", "Overview"],
     ] },
   ],
   componentGpu: [
-    { title: "Puce graphique", fields: [
-      ["gpuArchitecture", "Architecture"], ["gpuMicroarchitecture", "Microarchitecture"], ["gpuCodename", "Nom de code"], ["gpuChip", "Puce"],
-      ["gpuProcessNodeNm", "Gravure", "nm"], ["gpuReleaseDate", "Sortie de la puce"],
+    { title: "Graphics chip", fields: [
+      ["gpuArchitecture", "Architecture"], ["gpuMicroarchitecture", "Microarchitecture"], ["gpuCodename", "Codename"], ["gpuChip", "Chip"],
+      ["gpuProcessNodeNm", "Process node", "nm"], ["gpuReleaseDate", "Chip release"],
     ] },
-    { title: "Calcul", fields: [
-      ["shaderUnits", "Unités de shader"], ["computeUnits", "Unités de calcul"], ["textureMappingUnits", "Unités de texture"],
-      ["renderOutputUnits", "Unités de rendu"], ["gpuBaseFrequencyMhz", "Fréquence de base", "MHz"], ["gpuBoostFrequencyMhz", "Fréquence boost", "MHz"],
-      ["fp32PerformanceTflops", "Calcul en FP32", "TFLOPS"], ["fp16PerformanceTflops", "Calcul en FP16", "TFLOPS"],
+    { title: "Compute", fields: [
+      ["shaderUnits", "Shader units"], ["computeUnits", "Compute units"], ["textureMappingUnits", "Texture units"],
+      ["renderOutputUnits", "Render output units"], ["gpuBaseFrequencyMhz", "Base clock", "MHz"], ["gpuBoostFrequencyMhz", "Boost clock", "MHz"],
+      ["fp32PerformanceTflops", "FP32 compute", "TFLOPS"], ["fp16PerformanceTflops", "FP16 compute", "TFLOPS"],
     ] },
-    { title: "Mémoire vidéo", fields: [
-      ["vramCapacityGb", "Capacité", "Go"], ["vramType", "Type"], ["memoryBandwidthGbs", "Débit", "Go/s"], ["memoryBusWidthBits", "Bus", "bits"],
-      ["vramDataRateGbps", "Débit par broche", "Gb/s"], ["vramFrequencyMhz", "Fréquence", "MHz"], ["gpuL2CacheMb", "Cache L2", "Mo"],
+    { title: "Video memory", fields: [
+      ["vramCapacityGb", "Capacity", "GB"], ["vramType", "Type"], ["memoryBandwidthGbs", "Bandwidth", "GB/s"], ["memoryBusWidthBits", "Bus", "bits"],
+      ["vramDataRateGbps", "Data rate per pin", "Gb/s"], ["vramFrequencyMhz", "Clock", "MHz"], ["gpuL2CacheMb", "L2 cache", "MB"],
     ] },
     { title: AI, fields: [] },
     { title: "Technologies", fields: [
-      ["rayTracingSupported", "Ray tracing"], ["av1Encoding", "Encodage AV1"], ["av1Decoding", "Décodage AV1"], ["maxDirectxVersion", "DirectX"],
+      ["rayTracingSupported", "Ray tracing"], ["av1Encoding", "AV1 encoding"], ["av1Decoding", "AV1 decoding"], ["maxDirectxVersion", "DirectX"],
       ["maxVulkanVersion", "Vulkan"], ["maxOpenglVersion", "OpenGL"], ["maxOpenclVersion", "OpenCL"],
     ] },
-    { title: "Alimentation", fields: [
-      ["gpuPowerW", "Consommation", "W"], ["totalBoardPowerW", "Consommation de toute la carte", "W"], ["gpuTdpW", "TDP", "W"],
-      ["recommendedPsuW", "Alimentation conseillée", "W"], ["powerConnectors", "Connecteurs"], ["gpuPowerConnectorDetails", "Détail des connecteurs"],
+    { title: "Power", fields: [
+      ["gpuPowerW", "Power draw", "W"], ["totalBoardPowerW", "Total board power", "W"], ["gpuTdpW", "TDP", "W"],
+      ["recommendedPsuW", "Recommended power supply", "W"], ["powerConnectors", "Connectors"], ["gpuPowerConnectorDetails", "Connector details"],
     ] },
-    { title: "Format et refroidissement", fields: [
-      ["gpuPcieInterface", "Interface"], ["gpuLengthMm", "Longueur", "mm"], ["gpuHeightMm", "Hauteur", "mm"], ["gpuWidthMm", "Largeur", "mm"],
-      ["gpuThicknessMm", "Épaisseur", "mm"], ["gpuSlotWidth", "Emplacements occupés"], ["gpuCoolingType", "Refroidissement"], ["gpuFanCount", "Ventilateurs"],
+    { title: "Size and cooling", fields: [
+      ["gpuPcieInterface", "Interface"], ["gpuLengthMm", "Length", "mm"], ["gpuHeightMm", "Height", "mm"], ["gpuWidthMm", "Width", "mm"],
+      ["gpuThicknessMm", "Thickness", "mm"], ["gpuSlotWidth", "Slots used"], ["gpuCoolingType", "Cooling"], ["gpuFanCount", "Fans"],
     ] },
   ],
   componentGpuNvidia: [
-    { title: "Calcul", fields: [["cudaCores", "Cœurs CUDA"], ["rtCores", "Cœurs RT"], ["tensorCores", "Cœurs Tensor"]] },
+    { title: "Compute", fields: [["cudaCores", "CUDA cores"], ["rtCores", "RT cores"], ["tensorCores", "Tensor cores"]] },
     { title: AI, fields: [
-      ...AI_COMMON, ["gpuAi.nvidiaTensorCores", "Cœurs Tensor"], ["gpuAi.nvidiaTensorCoreGeneration", "Génération des cœurs Tensor"],
-      ["gpuAi.nvidiaTf32Tflops", "IA en TF32", "TFLOPS"], ["gpuAi.nvidiaFp16Tflops", "IA en FP16", "TFLOPS"], ["gpuAi.nvidiaBf16Tflops", "IA en BF16", "TFLOPS"],
-      ["gpuAi.nvidiaFp8Tflops", "IA en FP8", "TFLOPS"], ["gpuAi.nvidiaFp4Tflops", "IA en FP4", "TFLOPS"], ["gpuAi.nvidiaInt8Tops", "IA en INT8", "TOPS"],
-      ["gpuAi.nvidiaInt4Tops", "IA en INT4", "TOPS"], ...AI_MEMORY,
+      ...AI_COMMON, ["gpuAi.nvidiaTensorCores", "Tensor cores"], ["gpuAi.nvidiaTensorCoreGeneration", "Tensor core generation"],
+      ["gpuAi.nvidiaTf32Tflops", "TF32 AI compute", "TFLOPS"], ["gpuAi.nvidiaFp16Tflops", "FP16 AI compute", "TFLOPS"], ["gpuAi.nvidiaBf16Tflops", "BF16 AI compute", "TFLOPS"],
+      ["gpuAi.nvidiaFp8Tflops", "FP8 AI compute", "TFLOPS"], ["gpuAi.nvidiaFp4Tflops", "FP4 AI compute", "TFLOPS"], ["gpuAi.nvidiaInt8Tops", "INT8 AI compute", "TOPS"],
+      ["gpuAi.nvidiaInt4Tops", "INT4 AI compute", "TOPS"], ...AI_MEMORY,
     ] },
     { title: "Technologies", fields: [["dlssSupported", "DLSS"]] },
   ],
   componentGpuAmd: [
-    { title: "Calcul", fields: [["streamProcessors", "Processeurs de flux"]] },
-    { title: "Mémoire vidéo", fields: [["gpuInfinityCacheMb", "Infinity Cache", "Mo"]] },
+    { title: "Compute", fields: [["streamProcessors", "Stream processors"]] },
+    { title: "Video memory", fields: [["gpuInfinityCacheMb", "Infinity Cache", "MB"]] },
     { title: AI, fields: [
-      ...AI_COMMON, ["gpuAi.amdAiAccelerators", "Accélérateurs IA"], ["gpuAi.amdMatrixCores", "Cœurs Matrix"], ["gpuAi.amdAiArchitecture", "Architecture des accélérateurs"],
-      ["gpuAi.amdFp16Tflops", "IA en FP16", "TFLOPS"], ["gpuAi.amdBf16Tflops", "IA en BF16", "TFLOPS"], ["gpuAi.amdFp8Tflops", "IA en FP8", "TFLOPS"],
-      ["gpuAi.amdInt8Tops", "IA en INT8", "TOPS"], ["gpuAi.amdInt4Tops", "IA en INT4", "TOPS"], ...AI_MEMORY,
+      ...AI_COMMON, ["gpuAi.amdAiAccelerators", "AI accelerators"], ["gpuAi.amdMatrixCores", "Matrix cores"], ["gpuAi.amdAiArchitecture", "Accelerator architecture"],
+      ["gpuAi.amdFp16Tflops", "FP16 AI compute", "TFLOPS"], ["gpuAi.amdBf16Tflops", "BF16 AI compute", "TFLOPS"], ["gpuAi.amdFp8Tflops", "FP8 AI compute", "TFLOPS"],
+      ["gpuAi.amdInt8Tops", "INT8 AI compute", "TOPS"], ["gpuAi.amdInt4Tops", "INT4 AI compute", "TOPS"], ...AI_MEMORY,
     ] },
     { title: "Technologies", fields: [["fsrSupported", "FSR"]] },
   ],
   componentGpuIntel: [
     { title: AI, fields: [
-      ...AI_COMMON, ["gpuAi.intelXmxEngines", "Moteurs XMX"], ["gpuAi.intelXmxArchitecture", "Architecture XMX"],
-      ["gpuAi.intelFp16Tflops", "IA en FP16", "TFLOPS"], ["gpuAi.intelBf16Tflops", "IA en BF16", "TFLOPS"], ["gpuAi.intelInt8Tops", "IA en INT8", "TOPS"],
-      ["gpuAi.intelInt4Tops", "IA en INT4", "TOPS"], ...AI_MEMORY,
+      ...AI_COMMON, ["gpuAi.intelXmxEngines", "XMX engines"], ["gpuAi.intelXmxArchitecture", "XMX architecture"],
+      ["gpuAi.intelFp16Tflops", "FP16 AI compute", "TFLOPS"], ["gpuAi.intelBf16Tflops", "BF16 AI compute", "TFLOPS"], ["gpuAi.intelInt8Tops", "INT8 AI compute", "TOPS"],
+      ["gpuAi.intelInt4Tops", "INT4 AI compute", "TOPS"], ...AI_MEMORY,
     ] },
     { title: "Technologies", fields: [["xessSupported", "XeSS"]] },
   ],
   componentCpu: [
-    { title: "Identité", fields: [
-      ["cpuModel", "Modèle"], ["cpuFamily", "Famille"], ["cpuSeries", "Série"], ["cpuSegment", "Usage"], ["cpuLaunchDate", "Lancement"],
-      ["cpuArchitecture", "Architecture"], ["cpuMicroarchitecture", "Microarchitecture"], ["cpuCodename", "Nom de code"], ["cpuStepping", "Révision"],
-      ["cpuSocket", "Socket"], ["cpuPackageType", "Boîtier de la puce"], ["cpuInstructionSet", "Jeu d’instructions"], ["cpuBitness", "Architecture", "bits"],
-      ["cpuProcessNm", "Gravure", "nm"], ["cpuFoundry", "Fondeur"], ["cpuChipletCount", "Puces"], ["cpuCcdDieAreaMm2", "Surface de la puce de calcul", "mm²"],
-      ["cpuTransistorCountBillion", "Transistors", "milliards"],
+    { title: "Identity", fields: [
+      ["cpuModel", "Model"], ["cpuFamily", "Family"], ["cpuSeries", "Series"], ["cpuSegment", "Use"], ["cpuLaunchDate", "Launch"],
+      ["cpuArchitecture", "Architecture"], ["cpuMicroarchitecture", "Microarchitecture"], ["cpuCodename", "Codename"], ["cpuStepping", "Revision"],
+      ["cpuSocket", "Socket"], ["cpuPackageType", "Package"], ["cpuInstructionSet", "Instruction set"], ["cpuBitness", "Bit width", "bits"],
+      ["cpuProcessNm", "Process node", "nm"], ["cpuFoundry", "Foundry"], ["cpuChipletCount", "Chiplets"], ["cpuCcdDieAreaMm2", "Compute die area", "mm²"],
+      ["cpuTransistorCountBillion", "Transistors", "billion"],
     ] },
-    { title: "Cœurs et fréquences", fields: [
-      ["cpuCoreCount", "Cœurs"], ["cpuThreadCount", "Threads"], ["cpuThreadsPerCore", "Threads par cœur"], ["cpuStandardCoreCount", "Cœurs standards"],
-      ["cpuSmtSupported", "SMT ou Hyper-Threading"], ["cpuSmtThreadsPerCore", "Threads SMT par cœur"], ["cpuClusterCount", "Groupes de cœurs"],
-      ["cpuBaseClockMhz", "Fréquence de base", "MHz"], ["cpuBoostClockMhz", "Fréquence boost", "MHz"], ["cpuAllCoreBoostMhz", "Boost sur tous les cœurs", "MHz"],
-      ["cpuBaseClockBusMhz", "Horloge de référence", "MHz"], ["cpuBaseMultiplier", "Multiplicateur de base"], ["cpuMaxMultiplier", "Multiplicateur maximal"],
-      ["cpuUnlocked", "Multiplicateur débloqué"], ["cpuCoreTopologyNotes", "Organisation des cœurs"], ["cpuClockNotes", "Conditions des fréquences"],
+    { title: "Cores and clocks", fields: [
+      ["cpuCoreCount", "Cores"], ["cpuThreadCount", "Threads"], ["cpuThreadsPerCore", "Threads per core"], ["cpuStandardCoreCount", "Standard cores"],
+      ["cpuSmtSupported", "SMT or Hyper-Threading"], ["cpuSmtThreadsPerCore", "SMT threads per core"], ["cpuClusterCount", "Core clusters"],
+      ["cpuBaseClockMhz", "Base clock", "MHz"], ["cpuBoostClockMhz", "Boost clock", "MHz"], ["cpuAllCoreBoostMhz", "All-core boost", "MHz"],
+      ["cpuBaseClockBusMhz", "Reference clock", "MHz"], ["cpuBaseMultiplier", "Base multiplier"], ["cpuMaxMultiplier", "Maximum multiplier"],
+      ["cpuUnlocked", "Unlocked multiplier"], ["cpuCoreTopologyNotes", "Core layout"], ["cpuClockNotes", "Clock conditions"],
       ["cpuOverclockingNotes", "Overclocking"],
     ] },
     { title: "Cache", fields: [
-      ["cpuL1InstructionKbPerCore", "L1 instructions par cœur", "Ko"], ["cpuL1DataKbPerCore", "L1 données par cœur", "Ko"], ["cpuL1TotalKb", "L1 total", "Ko"],
-      ["cpuL2KbPerCore", "L2 par cœur", "Ko"], ["cpuL2TotalMb", "L2 total", "Mo"], ["cpuL3TotalMb", "L3 total", "Mo"], ["cpuL4Mb", "L4 ou cache système", "Mo"],
-      ["cpuCacheNotes", "Organisation du cache"],
+      ["cpuL1InstructionKbPerCore", "L1 instruction per core", "KB"], ["cpuL1DataKbPerCore", "L1 data per core", "KB"], ["cpuL1TotalKb", "L1 total", "KB"],
+      ["cpuL2KbPerCore", "L2 per core", "KB"], ["cpuL2TotalMb", "L2 total", "MB"], ["cpuL3TotalMb", "L3 total", "MB"], ["cpuL4Mb", "L4 or system cache", "MB"],
+      ["cpuCacheNotes", "Cache layout"],
     ] },
-    { title: "Mémoire", fields: [
-      ["cpuMemoryTypes", "Type"], ["cpuMemoryChannels", "Canaux"], ["cpuMemoryBusBits", "Bus", "bits"], ["cpuMemoryMaxGb", "Capacité maximale", "Go"],
-      ["cpuMemorySpeedMts", "Vitesse officielle", "MT/s"], ["cpuMemorySpeedTwoPerChannelMts", "Vitesse avec 2 barrettes par canal", "MT/s"],
-      ["cpuMemoryBandwidthGbs", "Débit théorique", "Go/s"], ["cpuMemoryModuleTypes", "Barrettes acceptées"], ["cpuEccSupported", "ECC"],
-      ["cpuRegisteredMemorySupported", "Mémoire registered"], ["cpuMemorySpeedNotes", "Conditions des vitesses"],
+    { title: "Memory", fields: [
+      ["cpuMemoryTypes", "Type"], ["cpuMemoryChannels", "Channels"], ["cpuMemoryBusBits", "Bus", "bits"], ["cpuMemoryMaxGb", "Maximum capacity", "GB"],
+      ["cpuMemorySpeedMts", "Official speed", "MT/s"], ["cpuMemorySpeedTwoPerChannelMts", "Speed with 2 sticks per channel", "MT/s"],
+      ["cpuMemoryBandwidthGbs", "Theoretical bandwidth", "GB/s"], ["cpuMemoryModuleTypes", "Supported sticks"], ["cpuEccSupported", "ECC"],
+      ["cpuRegisteredMemorySupported", "Registered memory"], ["cpuMemorySpeedNotes", "Speed conditions"],
     ] },
-    { title: "Puissance et température", fields: [
-      ["cpuTdpW", "TDP", "W"], ["cpuCtdpMinW", "TDP réglable, minimum", "W"], ["cpuCtdpMaxW", "TDP réglable, maximum", "W"], ["cpuTjmaxC", "Température maximale", "°C"],
-      ["cpuTcaseMaxC", "Température maximale du capot", "°C"], ["cpuVcoreMinV", "Tension minimale", "V"], ["cpuVcoreNominalV", "Tension nominale", "V"],
-      ["cpuVcoreMaxV", "Tension maximale", "V"], ["cpuSocVoltageV", "Tension SoC", "V"], ["cpuVidV", "Tension demandée (VID)", "V"],
-      ["cpuStockCoolerIncluded", "Ventirad fourni"], ["cpuCoolerName", "Ventirad"], ["cpuCoolerMount", "Fixation du ventirad"], ["cpuThermalDesignNotes", "Conditions"],
-      ["cpuCoreVoltageReadings", "Tensions mesurées par cœur", [
-        ["coreIndex", "Cœur"], ["coreType", "Type"], ["vidV", "VID", "V"], ["measuredVoltageV", "Mesure", "V"], ["frequencyMhz", "Fréquence", "MHz"],
+    { title: "Power and temperature", fields: [
+      ["cpuTdpW", "TDP", "W"], ["cpuCtdpMinW", "Configurable TDP, minimum", "W"], ["cpuCtdpMaxW", "Configurable TDP, maximum", "W"], ["cpuTjmaxC", "Maximum temperature", "°C"],
+      ["cpuTcaseMaxC", "Maximum case temperature", "°C"], ["cpuVcoreMinV", "Minimum voltage", "V"], ["cpuVcoreNominalV", "Nominal voltage", "V"],
+      ["cpuVcoreMaxV", "Maximum voltage", "V"], ["cpuSocVoltageV", "SoC voltage", "V"], ["cpuVidV", "Requested voltage (VID)", "V"],
+      ["cpuStockCoolerIncluded", "Cooler included"], ["cpuCoolerName", "Cooler"], ["cpuCoolerMount", "Cooler mount"], ["cpuThermalDesignNotes", "Conditions"],
+      ["cpuCoreVoltageReadings", "Measured voltage per core", [
+        ["coreIndex", "Core"], ["coreType", "Type"], ["vidV", "VID", "V"], ["measuredVoltageV", "Measured", "V"], ["frequencyMhz", "Clock", "MHz"],
         ["measurementConditions", "Conditions"], ["measurementSource", "Source"],
       ]],
     ] },
-    { title: "PCIe et connectique", fields: [
-      ["cpuPcieVersion", "Version"], ["cpuPcieLanesTotal", "Lignes PCIe"], ["cpuPcieLanesUsable", "Lignes utilisables"], ["cpuPcieGraphicsLanes", "Lignes pour la carte graphique"],
-      ["cpuPcieStorageLanes", "Lignes pour le stockage"], ["cpuPcieBifurcation", "Partage des lignes"], ["cpuChipsetLink", "Lien avec le chipset"],
-      ["cpuUsbNativePorts", "Ports USB"], ["cpuOtherIo", "Autres"], ["cpuSupportedChipsets", "Chipsets compatibles"],
+    { title: "PCIe and connectivity", fields: [
+      ["cpuPcieVersion", "Version"], ["cpuPcieLanesTotal", "PCIe lanes"], ["cpuPcieLanesUsable", "Usable lanes"], ["cpuPcieGraphicsLanes", "Lanes for the graphics card"],
+      ["cpuPcieStorageLanes", "Lanes for storage"], ["cpuPcieBifurcation", "Lane bifurcation"], ["cpuChipsetLink", "Chipset link"],
+      ["cpuUsbNativePorts", "USB ports"], ["cpuOtherIo", "Other"], ["cpuSupportedChipsets", "Compatible chipsets"],
     ] },
-    { title: "Graphismes et NPU", fields: [
-      ["cpuIgpuPresent", "Graphismes intégrés"], ["cpuIgpuName", "Puce graphique"], ["cpuIgpuArchitecture", "Architecture"], ["cpuIgpuUnits", "Unités de calcul"],
-      ["cpuIgpuShaderCount", "Unités de shader"], ["cpuIgpuBaseMhz", "Fréquence de base", "MHz"], ["cpuIgpuMaxMhz", "Fréquence maximale", "MHz"],
-      ["cpuIgpuDisplayOutputs", "Affichage"], ["cpuNpuPresent", "NPU"], ["cpuNpuName", "Nom du NPU"], ["cpuNpuTops", "Puissance du NPU", "TOPS"], ["cpuNpuPrecision", "Précision du NPU"],
+    { title: "Graphics and NPU", fields: [
+      ["cpuIgpuPresent", "Integrated graphics"], ["cpuIgpuName", "Graphics chip"], ["cpuIgpuArchitecture", "Architecture"], ["cpuIgpuUnits", "Compute units"],
+      ["cpuIgpuShaderCount", "Shader units"], ["cpuIgpuBaseMhz", "Base clock", "MHz"], ["cpuIgpuMaxMhz", "Maximum clock", "MHz"],
+      ["cpuIgpuDisplayOutputs", "Display"], ["cpuNpuPresent", "NPU"], ["cpuNpuName", "NPU name"], ["cpuNpuTops", "NPU performance", "TOPS"], ["cpuNpuPrecision", "NPU precision"],
     ] },
-    { title: "Fonctions", fields: [
-      ["cpuInstructionExtensions", "Extensions"], ["cpuVirtualization", "Virtualisation"], ["cpuVirtualizationType", "Type de virtualisation"],
-      ["cpuSecurityFeatures", "Sécurité"], ["cpuOsSupport", "Systèmes pris en charge"], ["cpuServerFeatures", "Fonctions serveur"],
+    { title: "Features", fields: [
+      ["cpuInstructionExtensions", "Extensions"], ["cpuVirtualization", "Virtualization"], ["cpuVirtualizationType", "Virtualization type"],
+      ["cpuSecurityFeatures", "Security"], ["cpuOsSupport", "Supported systems"], ["cpuServerFeatures", "Server features"],
     ] },
-    { title: "Mesures", fields: [
-      ["cpuBenchmarkName", "Test"], ["cpuBenchmarkSingle", "Score sur un cœur"], ["cpuBenchmarkMulti", "Score sur tous les cœurs"], ["cpuBenchmarkSource", "Source du test"],
+    { title: "Measurements", fields: [
+      ["cpuBenchmarkName", "Test"], ["cpuBenchmarkSingle", "Single-core score"], ["cpuBenchmarkMulti", "Multi-core score"], ["cpuBenchmarkSource", "Test source"],
     ] },
-    { title: SOURCES, fields: [["cpuSpecSource", "Caractéristiques"], ["cpuDatasheetUrl", "Fiche technique"], ["cpuNotes", "Notes"]] },
+    { title: SOURCES, fields: [["cpuSpecSource", "Specifications"], ["cpuDatasheetUrl", "Datasheet"], ["cpuNotes", "Notes"]] },
   ],
   componentCpuAmd: [
-    { title: "Identité", fields: [
-      ["cpuCcdCount", "Puces de calcul (CCD)"], ["cpuCcdCoreCount", "Cœurs par CCD"], ["cpuIodProcessNm", "Gravure de la puce d’E/S", "nm"], ["cpuIodDieAreaMm2", "Surface de la puce d’E/S", "mm²"],
+    { title: "Identity", fields: [
+      ["cpuCcdCount", "Compute dies (CCD)"], ["cpuCcdCoreCount", "Cores per CCD"], ["cpuIodProcessNm", "I/O die process node", "nm"], ["cpuIodDieAreaMm2", "I/O die area", "mm²"],
     ] },
-    { title: "Cache", fields: [["cpuL3PerCcdMb", "L3 par CCD", "Mo"], ["cpuStackedCache", "Cache empilé (3D V-Cache)"], ["cpuStackedCacheMb", "Cache ajouté", "Mo"]] },
-    { title: "Mémoire", fields: [["cpuExpoSupported", "Profils AMD EXPO"]] },
-    { title: "Puissance et température", fields: [["cpuPptW", "Limite PPT", "W"], ["cpuTdcA", "Limite TDC", "A"], ["cpuEdcA", "Limite EDC", "A"]] },
+    { title: "Cache", fields: [["cpuL3PerCcdMb", "L3 per CCD", "MB"], ["cpuStackedCache", "Stacked cache (3D V-Cache)"], ["cpuStackedCacheMb", "Added cache", "MB"]] },
+    { title: "Memory", fields: [["cpuExpoSupported", "AMD EXPO profiles"]] },
+    { title: "Power and temperature", fields: [["cpuPptW", "PPT limit", "W"], ["cpuTdcA", "TDC limit", "A"], ["cpuEdcA", "EDC limit", "A"]] },
   ],
   componentCpuIntel: [
-    { title: "Cœurs et fréquences", fields: [
-      ["cpuPerformanceCoreCount", "Cœurs P"], ["cpuEfficientCoreCount", "Cœurs E"], ["cpuLowPowerCoreCount", "Cœurs LP-E"], ["cpuPCoreBaseMhz", "Cœurs P, base", "MHz"],
-      ["cpuPCoreBoostMhz", "Cœurs P, boost", "MHz"], ["cpuECoreBaseMhz", "Cœurs E, base", "MHz"], ["cpuECoreBoostMhz", "Cœurs E, boost", "MHz"],
-      ["cpuLpCoreBaseMhz", "Cœurs LP-E, base", "MHz"], ["cpuLpCoreBoostMhz", "Cœurs LP-E, boost", "MHz"], ["cpuTurboBoostMaxMhz", "Turbo Boost Max", "MHz"],
+    { title: "Cores and clocks", fields: [
+      ["cpuPerformanceCoreCount", "P-cores"], ["cpuEfficientCoreCount", "E-cores"], ["cpuLowPowerCoreCount", "LP E-cores"], ["cpuPCoreBaseMhz", "P-cores, base", "MHz"],
+      ["cpuPCoreBoostMhz", "P-cores, boost", "MHz"], ["cpuECoreBaseMhz", "E-cores, base", "MHz"], ["cpuECoreBoostMhz", "E-cores, boost", "MHz"],
+      ["cpuLpCoreBaseMhz", "LP E-cores, base", "MHz"], ["cpuLpCoreBoostMhz", "LP E-cores, boost", "MHz"], ["cpuTurboBoostMaxMhz", "Turbo Boost Max", "MHz"],
       ["cpuThermalVelocityBoostMhz", "Thermal Velocity Boost", "MHz"],
     ] },
-    { title: "Mémoire", fields: [["cpuXmpSupported", "Profils Intel XMP"]] },
-    { title: "Puissance et température", fields: [
-      ["cpuBasePowerW", "Puissance de base", "W"], ["cpuMaxTurboPowerW", "Puissance turbo maximale", "W"], ["cpuPl1W", "Limite PL1", "W"], ["cpuPl2W", "Limite PL2", "W"],
-      ["cpuTauS", "Durée du turbo", "s"], ["cpuPCoreVoltageV", "Tension des cœurs P", "V"], ["cpuECoreVoltageV", "Tension des cœurs E", "V"],
+    { title: "Memory", fields: [["cpuXmpSupported", "Intel XMP profiles"]] },
+    { title: "Power and temperature", fields: [
+      ["cpuBasePowerW", "Base power", "W"], ["cpuMaxTurboPowerW", "Maximum turbo power", "W"], ["cpuPl1W", "PL1 limit", "W"], ["cpuPl2W", "PL2 limit", "W"],
+      ["cpuTauS", "Turbo duration", "s"], ["cpuPCoreVoltageV", "P-core voltage", "V"], ["cpuECoreVoltageV", "E-core voltage", "V"],
     ] },
   ],
   componentMotherboard: [
-    { title: "Plateforme", fields: [
-      ["motherboardSegment", "Usage"], ["motherboardFormFactor", "Format"], ["motherboardSocket", "Socket"], ["motherboardSocketCount", "Nombre de sockets"],
-      ["motherboardChipset", "Chipset"], ["motherboardChipsetVendor", "Fabricant du chipset"], ["motherboardCpuFamilies", "Processeurs acceptés"],
-      ["motherboardBiosMinimumNotes", "BIOS nécessaire"], ["motherboardCpuSupportUrl", "Liste des processeurs"], ["motherboardPcbRevision", "Révision"],
+    { title: "Platform", fields: [
+      ["motherboardSegment", "Use"], ["motherboardFormFactor", "Form factor"], ["motherboardSocket", "Socket"], ["motherboardSocketCount", "Sockets"],
+      ["motherboardChipset", "Chipset"], ["motherboardChipsetVendor", "Chipset vendor"], ["motherboardCpuFamilies", "Supported processors"],
+      ["motherboardBiosMinimumNotes", "Required BIOS"], ["motherboardCpuSupportUrl", "Processor list"], ["motherboardPcbRevision", "Revision"],
     ] },
-    { title: "Mémoire", fields: [
-      ["motherboardMemoryType", "Type"], ["motherboardDimmCount", "Emplacements"], ["motherboardMemoryChannels", "Canaux"], ["motherboardMemoryMaxGb", "Capacité maximale", "Go"],
-      ["motherboardMemoryBaseMts", "Vitesse JEDEC", "MT/s"], ["motherboardMemoryOcMts", "Vitesse maximale annoncée", "MT/s"], ["motherboardEccUnbuffered", "ECC UDIMM"],
-      ["motherboardEccRegistered", "RDIMM"], ["motherboardMemoryExpo", "Profils AMD EXPO"], ["motherboardMemoryXmp", "Profils Intel XMP"], ["motherboardMemoryCudimm", "CUDIMM"],
-      ["motherboardMemoryTopology", "Tracé mémoire"], ["motherboardMemorySpeedNotes", "Conditions des vitesses"], ["motherboardMemoryQvlUrl", "Mémoires testées"],
+    { title: "Memory", fields: [
+      ["motherboardMemoryType", "Type"], ["motherboardDimmCount", "Slots"], ["motherboardMemoryChannels", "Channels"], ["motherboardMemoryMaxGb", "Maximum capacity", "GB"],
+      ["motherboardMemoryBaseMts", "JEDEC speed", "MT/s"], ["motherboardMemoryOcMts", "Maximum advertised speed", "MT/s"], ["motherboardEccUnbuffered", "ECC UDIMM"],
+      ["motherboardEccRegistered", "RDIMM"], ["motherboardMemoryExpo", "AMD EXPO profiles"], ["motherboardMemoryXmp", "Intel XMP profiles"], ["motherboardMemoryCudimm", "CUDIMM"],
+      ["motherboardMemoryTopology", "Memory topology"], ["motherboardMemorySpeedNotes", "Speed conditions"], ["motherboardMemoryQvlUrl", "Tested memory"],
     ] },
     { title: "PCIe", fields: [
-      ["motherboardPcieX16Count", "Ports x16"], ["motherboardPcieX8Count", "Ports x8"], ["motherboardPcieX4Count", "Ports x4"], ["motherboardPcieX1Count", "Ports x1"],
-      ["motherboardPcieBifurcation", "Répartition des lignes"], ["motherboardPcieSharing", "Lignes partagées"],
-      ["motherboardPcieSlots", "Détail des ports", [
-        ["slotName", "Port"], ["physicalWidth", "Taille"], ["electricalWidth", "Lignes"], ["generation", "PCIe"], ["source", "Relié à"], ["notes", "Notes"],
+      ["motherboardPcieX16Count", "x16 slots"], ["motherboardPcieX8Count", "x8 slots"], ["motherboardPcieX4Count", "x4 slots"], ["motherboardPcieX1Count", "x1 slots"],
+      ["motherboardPcieBifurcation", "Lane bifurcation"], ["motherboardPcieSharing", "Shared lanes"],
+      ["motherboardPcieSlots", "Slot details", [
+        ["slotName", "Slot"], ["physicalWidth", "Size"], ["electricalWidth", "Lanes"], ["generation", "PCIe"], ["source", "Connected to"], ["notes", "Notes"],
       ]],
     ] },
-    { title: "Stockage", fields: [
-      ["motherboardM2Count", "Emplacements M.2"], ["motherboardM2Pcie5Count", "M.2 en PCIe 5.0"], ["motherboardM2Pcie4Count", "M.2 en PCIe 4.0"], ["motherboardM2Pcie3Count", "M.2 en PCIe 3.0"],
-      ["motherboardM2SataSupport", "M.2 SATA"], ["motherboardSataCount", "Ports SATA"], ["motherboardSataSpeedGbps", "Vitesse SATA", "Gb/s"], ["motherboardSataRaid", "RAID SATA"],
-      ["motherboardNvmeRaid", "RAID NVMe"], ["motherboardSlimsasCount", "Ports SlimSAS"], ["motherboardU2Count", "Ports U.2"], ["motherboardStorageSharing", "Lignes partagées"],
-      ["motherboardM2Slots", "Détail des M.2", [
-        ["slotName", "Emplacement"], ["interface", "Interface"], ["generation", "PCIe"], ["lanes", "Lignes"], ["source", "Relié à"], ["lengths", "Longueurs", "mm"],
-        ["heatsink", "Dissipateur"], ["notes", "Notes"],
+    { title: "Storage", fields: [
+      ["motherboardM2Count", "M.2 slots"], ["motherboardM2Pcie5Count", "PCIe 5.0 M.2"], ["motherboardM2Pcie4Count", "PCIe 4.0 M.2"], ["motherboardM2Pcie3Count", "PCIe 3.0 M.2"],
+      ["motherboardM2SataSupport", "SATA M.2"], ["motherboardSataCount", "SATA ports"], ["motherboardSataSpeedGbps", "SATA speed", "Gb/s"], ["motherboardSataRaid", "SATA RAID"],
+      ["motherboardNvmeRaid", "NVMe RAID"], ["motherboardSlimsasCount", "SlimSAS ports"], ["motherboardU2Count", "U.2 ports"], ["motherboardStorageSharing", "Shared lanes"],
+      ["motherboardM2Slots", "M.2 details", [
+        ["slotName", "Slot"], ["interface", "Interface"], ["generation", "PCIe"], ["lanes", "Lanes"], ["source", "Connected to"], ["lengths", "Lengths", "mm"],
+        ["heatsink", "Heatsink"], ["notes", "Notes"],
       ]],
     ] },
-    { title: "USB et connectique", fields: [
-      ["motherboardRearUsbA", "USB-A à l’arrière"], ["motherboardRearUsbC", "USB-C à l’arrière"], ["motherboardRearUsb2", "USB 2.0"], ["motherboardRearUsb5G", "USB 5 Gb/s"],
+    { title: "USB and connectivity", fields: [
+      ["motherboardRearUsbA", "Rear USB-A"], ["motherboardRearUsbC", "Rear USB-C"], ["motherboardRearUsb2", "USB 2.0"], ["motherboardRearUsb5G", "USB 5 Gb/s"],
       ["motherboardRearUsb10G", "USB 10 Gb/s"], ["motherboardRearUsb20G", "USB 20 Gb/s"], ["motherboardRearUsb40G", "USB 40 Gb/s"], ["motherboardUsb4", "USB4"],
-      ["motherboardThunderbolt", "Thunderbolt"], ["motherboardIntegratedIoShield", "Cache des ports intégré"], ["motherboardRearIoNotes", "Panneau arrière"],
-      ["motherboardUsbHeaders", "Connecteurs USB internes", [
-        ["headerName", "Connecteur"], ["type", "Type"], ["speedGbps", "Vitesse", "Gb/s"], ["portCount", "Ports"], ["headerCount", "Nombre"], ["notes", "Notes"],
+      ["motherboardThunderbolt", "Thunderbolt"], ["motherboardIntegratedIoShield", "Integrated I/O shield"], ["motherboardRearIoNotes", "Rear panel"],
+      ["motherboardUsbHeaders", "Internal USB headers", [
+        ["headerName", "Header"], ["type", "Type"], ["speedGbps", "Speed", "Gb/s"], ["portCount", "Ports"], ["headerCount", "Count"], ["notes", "Notes"],
       ]],
     ] },
-    { title: "Réseau et audio", fields: [
-      ["motherboardLanCount", "Ports Ethernet"], ["motherboardLanSpeeds", "Vitesse Ethernet"], ["motherboardLanController", "Contrôleur Ethernet"], ["motherboardWifiPresent", "Wi-Fi intégré"],
-      ["motherboardWifiStandard", "Norme Wi-Fi"], ["motherboardWifiController", "Contrôleur Wi-Fi"], ["motherboardWifiStreams", "Flux Wi-Fi"], ["motherboardBluetoothVersion", "Bluetooth"],
-      ["motherboardAntennaConnector", "Prise d’antenne"], ["motherboardAudioCodec", "Puce audio"], ["motherboardAudioDac", "DAC"], ["motherboardAudioAmp", "Ampli casque"],
-      ["motherboardAudioChannels", "Canaux audio"], ["motherboardAudioRearJacks", "Prises audio"], ["motherboardSpdif", "Sortie S/PDIF"], ["motherboardAudioNotes", "Notes audio"],
+    { title: "Network and audio", fields: [
+      ["motherboardLanCount", "Ethernet ports"], ["motherboardLanSpeeds", "Ethernet speed"], ["motherboardLanController", "Ethernet controller"], ["motherboardWifiPresent", "Built-in Wi-Fi"],
+      ["motherboardWifiStandard", "Wi-Fi standard"], ["motherboardWifiController", "Wi-Fi controller"], ["motherboardWifiStreams", "Wi-Fi streams"], ["motherboardBluetoothVersion", "Bluetooth"],
+      ["motherboardAntennaConnector", "Antenna connector"], ["motherboardAudioCodec", "Audio codec"], ["motherboardAudioDac", "DAC"], ["motherboardAudioAmp", "Headphone amp"],
+      ["motherboardAudioChannels", "Audio channels"], ["motherboardAudioRearJacks", "Audio jacks"], ["motherboardSpdif", "S/PDIF output"], ["motherboardAudioNotes", "Audio notes"],
     ] },
-    { title: "Affichage", fields: [
-      ["motherboardHdmiCount", "Ports HDMI"], ["motherboardHdmiVersion", "Version HDMI"], ["motherboardDisplayportCount", "Ports DisplayPort"], ["motherboardDisplayportVersion", "Version DisplayPort"],
-      ["motherboardUsbCDp", "DisplayPort par USB-C"], ["motherboardDisplayNotes", "Conditions"], ["motherboardAdditionalControllers", "Autres contrôleurs"],
+    { title: "Display", fields: [
+      ["motherboardHdmiCount", "HDMI ports"], ["motherboardHdmiVersion", "HDMI version"], ["motherboardDisplayportCount", "DisplayPort ports"], ["motherboardDisplayportVersion", "DisplayPort version"],
+      ["motherboardUsbCDp", "DisplayPort over USB-C"], ["motherboardDisplayNotes", "Conditions"], ["motherboardAdditionalControllers", "Other controllers"],
     ] },
-    { title: "Alimentation et VRM", fields: [
-      ["motherboardVrmPhasesCpu", "Phases du processeur"], ["motherboardVrmPhasesSoc", "Phases du SoC"], ["motherboardVrmPhasesAux", "Phases auxiliaires"], ["motherboardVrmTopology", "Organisation"],
-      ["motherboardVrmController", "Contrôleur PWM"], ["motherboardVrmPowerStage", "Étages de puissance"], ["motherboardVrmStageCurrentA", "Courant par étage", "A"],
-      ["motherboardVrmHeatsink", "Dissipateur VRM"], ["motherboardVrmHeatpipe", "Caloduc VRM"], ["motherboardAtxPowerPins", "Connecteur ATX", "broches"], ["motherboardEps8PinCount", "EPS 8 broches"],
-      ["motherboardEps4PinCount", "ATX12V 4 broches"], ["motherboardAuxPower", "Autres connecteurs"], ["motherboardVrmNotes", "Notes"],
+    { title: "Power and VRM", fields: [
+      ["motherboardVrmPhasesCpu", "Processor phases"], ["motherboardVrmPhasesSoc", "SoC phases"], ["motherboardVrmPhasesAux", "Auxiliary phases"], ["motherboardVrmTopology", "Topology"],
+      ["motherboardVrmController", "PWM controller"], ["motherboardVrmPowerStage", "Power stages"], ["motherboardVrmStageCurrentA", "Current per stage", "A"],
+      ["motherboardVrmHeatsink", "VRM heatsink"], ["motherboardVrmHeatpipe", "VRM heat pipe"], ["motherboardAtxPowerPins", "ATX connector", "pins"], ["motherboardEps8PinCount", "8-pin EPS"],
+      ["motherboardEps4PinCount", "4-pin ATX12V"], ["motherboardAuxPower", "Other connectors"], ["motherboardVrmNotes", "Notes"],
     ] },
-    { title: "Refroidissement et éclairage", fields: [
-      ["motherboardCpuFanHeaders", "Prises ventilateur processeur"], ["motherboardChassisFanHeaders", "Prises ventilateur boîtier"], ["motherboardPumpHeaders", "Prises pompe"],
-      ["motherboardFanHeaderLimitW", "Puissance par prise", "W"], ["motherboardArgb5VHeaders", "Prises ARGB 5 V"], ["motherboardRgb12VHeaders", "Prises RGB 12 V"],
-      ["motherboardOnboardRgb", "Éclairage intégré"], ["motherboardCoolingNotes", "Notes"],
-      ["motherboardFanHeaders", "Détail des prises", [
-        ["name", "Prise"], ["type", "Type"], ["maxA", "Courant", "A"], ["maxW", "Puissance", "W"], ["pwm", "PWM"], ["notes", "Notes"],
+    { title: "Cooling and lighting", fields: [
+      ["motherboardCpuFanHeaders", "CPU fan headers"], ["motherboardChassisFanHeaders", "Case fan headers"], ["motherboardPumpHeaders", "Pump headers"],
+      ["motherboardFanHeaderLimitW", "Power per header", "W"], ["motherboardArgb5VHeaders", "5 V ARGB headers"], ["motherboardRgb12VHeaders", "12 V RGB headers"],
+      ["motherboardOnboardRgb", "Built-in lighting"], ["motherboardCoolingNotes", "Notes"],
+      ["motherboardFanHeaders", "Header details", [
+        ["name", "Header"], ["type", "Type"], ["maxA", "Current", "A"], ["maxW", "Power", "W"], ["pwm", "PWM"], ["notes", "Notes"],
       ]],
     ] },
-    { title: "BIOS et réglages", fields: [
-      ["motherboardBiosType", "BIOS"], ["motherboardBiosFlashback", "Mise à jour sans processeur"], ["motherboardDualBios", "Double BIOS"], ["motherboardDebugDisplay", "Afficheur de codes"],
-      ["motherboardDebugLeds", "LED de diagnostic"], ["motherboardClearCmosButton", "Bouton Clear CMOS"], ["motherboardOnboardButtons", "Boutons"], ["motherboardOverclocking", "Overclocking"],
-      ["motherboardBiosFeatures", "Fonctions du BIOS"], ["motherboardOsSupport", "Systèmes pris en charge"], ["motherboardOsNotes", "Compatibilité"],
+    { title: "BIOS and settings", fields: [
+      ["motherboardBiosType", "BIOS"], ["motherboardBiosFlashback", "Update without a processor"], ["motherboardDualBios", "Dual BIOS"], ["motherboardDebugDisplay", "Debug code display"],
+      ["motherboardDebugLeds", "Debug LEDs"], ["motherboardClearCmosButton", "Clear CMOS button"], ["motherboardOnboardButtons", "Buttons"], ["motherboardOverclocking", "Overclocking"],
+      ["motherboardBiosFeatures", "BIOS features"], ["motherboardOsSupport", "Supported systems"], ["motherboardOsNotes", "Compatibility"],
     ] },
-    { title: "Dimensions et montage", fields: [
-      ["motherboardDimensionsWidthMm", "Largeur", "mm"], ["motherboardDimensionsHeightMm", "Hauteur", "mm"], ["motherboardPcbLayers", "Couches du circuit"], ["motherboardPcbColor", "Couleur"],
-      ["motherboardSocketCoolerMount", "Fixation du ventirad"], ["motherboardBackplate", "Plaque arrière"], ["motherboardBackplateNotes", "Détail de la plaque"], ["motherboardHeatsinkHeightMm", "Hauteur des dissipateurs", "mm"],
-      ["motherboardM2Toolless", "M.2 sans outil"], ["motherboardPcieToolless", "PCIe sans outil"], ["motherboardMountingNotes", "Montage"], ["motherboardInternalHeaders", "Autres connecteurs internes"],
-      ["motherboardIncludedAccessories", "Accessoires fournis"],
+    { title: "Dimensions and mounting", fields: [
+      ["motherboardDimensionsWidthMm", "Width", "mm"], ["motherboardDimensionsHeightMm", "Height", "mm"], ["motherboardPcbLayers", "PCB layers"], ["motherboardPcbColor", "Color"],
+      ["motherboardSocketCoolerMount", "Cooler mount"], ["motherboardBackplate", "Backplate"], ["motherboardBackplateNotes", "Backplate details"], ["motherboardHeatsinkHeightMm", "Heatsink height", "mm"],
+      ["motherboardM2Toolless", "Tool-free M.2"], ["motherboardPcieToolless", "Tool-free PCIe"], ["motherboardMountingNotes", "Mounting"], ["motherboardInternalHeaders", "Other internal headers"],
+      ["motherboardIncludedAccessories", "Included accessories"],
     ] },
-    { title: "Mesures", fields: [
-      ["motherboardVrmTempC", "Température des VRM", "°C"], ["motherboardVrmTestConditions", "Conditions du test"], ["motherboardIdlePowerW", "Consommation au repos", "W"],
-      ["motherboardLoadPowerW", "Consommation en charge", "W"], ["motherboardPowerTestConditions", "Conditions de la mesure"], ["motherboardTestSource", "Source du test"],
+    { title: "Measurements", fields: [
+      ["motherboardVrmTempC", "VRM temperature", "°C"], ["motherboardVrmTestConditions", "Test conditions"], ["motherboardIdlePowerW", "Idle power draw", "W"],
+      ["motherboardLoadPowerW", "Power draw under load", "W"], ["motherboardPowerTestConditions", "Measurement conditions"], ["motherboardTestSource", "Test source"],
     ] },
-    { title: SOURCES, fields: [["motherboardSpecSource", "Caractéristiques"], ["motherboardManualUrl", "Manuel"], ["motherboardNotes", "Notes"]] },
+    { title: SOURCES, fields: [["motherboardSpecSource", "Specifications"], ["motherboardManualUrl", "Manual"], ["motherboardNotes", "Notes"]] },
   ],
   componentRam: [
-    { title: "Capacité", fields: [
-      ["ramModel", "Modèle"], ["ramSeries", "Gamme"], ["ramMemoryType", "Type"], ["ramFormFactor", "Format"], ["ramModuleCapacityGb", "Capacité par barrette", "Go"],
-      ["ramModuleCount", "Barrettes dans le kit"], ["ramKitCapacityGb", "Capacité du kit", "Go"], ["ramRank", "Rangs"], ["ramIc", "Puces mémoire"], ["ramEcc", "Correction d’erreurs (ECC)"],
+    { title: "Capacity", fields: [
+      ["ramModel", "Model"], ["ramSeries", "Product line"], ["ramMemoryType", "Type"], ["ramFormFactor", "Form factor"], ["ramModuleCapacityGb", "Capacity per stick", "GB"],
+      ["ramModuleCount", "Sticks in the kit"], ["ramKitCapacityGb", "Kit capacity", "GB"], ["ramRank", "Ranks"], ["ramIc", "Memory chips"], ["ramEcc", "Error correction (ECC)"],
     ] },
-    { title: "Vitesse et latence", fields: [
-      ["ramSpeedMts", "Vitesse annoncée", "MT/s"], ["ramJedecSpeedMts", "Vitesse sans profil", "MT/s"], ["ramCasLatency", "Latence CAS"], ["ramTrcd", "tRCD"], ["ramTrp", "tRP"], ["ramTras", "tRAS"],
-      ["ramVoltageV", "Tension du profil", "V"], ["ramJedecVoltageV", "Tension sans profil", "V"],
+    { title: "Speed and latency", fields: [
+      ["ramSpeedMts", "Advertised speed", "MT/s"], ["ramJedecSpeedMts", "Speed without a profile", "MT/s"], ["ramCasLatency", "CAS latency"], ["ramTrcd", "tRCD"], ["ramTrp", "tRP"], ["ramTras", "tRAS"],
+      ["ramVoltageV", "Profile voltage", "V"], ["ramJedecVoltageV", "Voltage without a profile", "V"],
     ] },
-    { title: "Profils et compatibilité", fields: [
-      ["ramXmp", "Intel XMP"], ["ramXmpVersion", "Version XMP"], ["ramExpo", "AMD EXPO"], ["ramProfileNotes", "Profils"], ["ramCompatibilityNotes", "Compatibilité"], ["ramQvlUrl", "Cartes mères testées"],
+    { title: "Profiles and compatibility", fields: [
+      ["ramXmp", "Intel XMP"], ["ramXmpVersion", "XMP version"], ["ramExpo", "AMD EXPO"], ["ramProfileNotes", "Profiles"], ["ramCompatibilityNotes", "Compatibility"], ["ramQvlUrl", "Tested motherboards"],
     ] },
-    { title: "Dimensions et style", fields: [
-      ["ramLengthMm", "Longueur", "mm"], ["ramHeightMm", "Hauteur", "mm"], ["ramThicknessMm", "Épaisseur", "mm"], ["ramHeatspreader", "Dissipateur"], ["ramRgb", "Éclairage RGB"], ["ramColor", "Couleur"],
+    { title: "Dimensions and style", fields: [
+      ["ramLengthMm", "Length", "mm"], ["ramHeightMm", "Height", "mm"], ["ramThicknessMm", "Thickness", "mm"], ["ramHeatspreader", "Heatsink"], ["ramRgb", "RGB lighting"], ["ramColor", "Color"],
     ] },
-    { title: "Mesures", fields: [
-      ["ramMeasuredReadGbs", "Lecture mesurée", "Go/s"], ["ramMeasuredWriteGbs", "Écriture mesurée", "Go/s"], ["ramMeasuredLatencyNs", "Latence mesurée", "ns"], ["ramMeasurementConditions", "Conditions"],
+    { title: "Measurements", fields: [
+      ["ramMeasuredReadGbs", "Measured read speed", "GB/s"], ["ramMeasuredWriteGbs", "Measured write speed", "GB/s"], ["ramMeasuredLatencyNs", "Measured latency", "ns"], ["ramMeasurementConditions", "Conditions"],
     ] },
     { title: SOURCES, fields: [["ramNotes", "Notes"]] },
   ],
   componentCase: [
-    { title: "Boîtier", fields: [
-      ["caseModel", "Modèle"], ["caseType", "Type"], ["caseMaterials", "Matériaux"], ["caseColor", "Couleur"], ["caseSideWindow", "Panneau en verre"],
+    { title: "Case", fields: [
+      ["caseModel", "Model"], ["caseType", "Type"], ["caseMaterials", "Materials"], ["caseColor", "Color"], ["caseSideWindow", "Glass panel"],
     ] },
-    { title: "Compatibilité", fields: [
-      ["caseMotherboardFormFactors", "Cartes mères"], ["caseMaxGpuLengthMm", "Longueur max. de carte graphique", "mm"], ["caseMaxGpuSlots", "Équerres d’extension"],
-      ["caseMaxCoolerHeightMm", "Hauteur max. de ventirad", "mm"], ["casePsuFormFactors", "Alimentations"], ["casePsuCount", "Nombre d’alimentations"],
-      ["caseMaxPsuLengthMm", "Longueur max. d’alimentation", "mm"], ["caseCompatibilityNotes", "À savoir"],
+    { title: "Compatibility", fields: [
+      ["caseMotherboardFormFactors", "Motherboards"], ["caseMaxGpuLengthMm", "Max. graphics card length", "mm"], ["caseMaxGpuSlots", "Expansion slots"],
+      ["caseMaxCoolerHeightMm", "Max. cooler height", "mm"], ["casePsuFormFactors", "Power supplies"], ["casePsuCount", "Number of power supplies"],
+      ["caseMaxPsuLengthMm", "Max. power supply length", "mm"], ["caseCompatibilityNotes", "Good to know"],
     ] },
-    { title: "Refroidissement", fields: [
-      ["caseFansIncluded", "Ventilateurs fournis"], ["caseFansFront", "Ventilateurs avant"], ["caseFansTop", "Ventilateurs du haut"], ["caseFansRear", "Ventilateurs arrière"],
-      ["caseFansBottom", "Ventilateurs du bas"], ["caseRadiatorFrontMm", "Radiateur avant max.", "mm"], ["caseRadiatorTopMm", "Radiateur du haut max.", "mm"], ["caseRadiatorRearMm", "Radiateur arrière max.", "mm"],
+    { title: "Cooling", fields: [
+      ["caseFansIncluded", "Fans included"], ["caseFansFront", "Front fans"], ["caseFansTop", "Top fans"], ["caseFansRear", "Rear fans"],
+      ["caseFansBottom", "Bottom fans"], ["caseRadiatorFrontMm", "Max. front radiator", "mm"], ["caseRadiatorTopMm", "Max. top radiator", "mm"], ["caseRadiatorRearMm", "Max. rear radiator", "mm"],
     ] },
-    { title: "Stockage et connectique", fields: [["caseBays25", "Baies 2,5 pouces"], ["caseBays35", "Baies 3,5 pouces"], ["caseFrontIo", "Façade"]] },
-    { title: "Dimensions", fields: [["caseHeightMm", "Hauteur", "mm"], ["caseWidthMm", "Largeur", "mm"], ["caseDepthMm", "Profondeur", "mm"], ["caseWeightKg", "Poids", "kg"]] },
-    { title: SOURCES, fields: [["caseSpecSource", "Caractéristiques"], ["caseNotes", "Notes"]] },
+    { title: "Storage and connectivity", fields: [["caseBays25", "2.5-inch bays"], ["caseBays35", "3.5-inch bays"], ["caseFrontIo", "Front panel"]] },
+    { title: "Dimensions", fields: [["caseHeightMm", "Height", "mm"], ["caseWidthMm", "Width", "mm"], ["caseDepthMm", "Depth", "mm"], ["caseWeightKg", "Weight", "kg"]] },
+    { title: SOURCES, fields: [["caseSpecSource", "Specifications"], ["caseNotes", "Notes"]] },
   ],
   componentPsu: [
-    { title: "Puissance", fields: [
-      ["psuModel", "Modèle"], ["psuPowerW", "Puissance", "W"], ["psuRail12vA", "Courant sur le 12 V", "A"], ["psuFormFactor", "Format"], ["psuAtxVersion", "Version ATX"], ["psuModularity", "Câbles modulaires"],
+    { title: "Power", fields: [
+      ["psuModel", "Model"], ["psuPowerW", "Power", "W"], ["psuRail12vA", "Current on 12 V", "A"], ["psuFormFactor", "Form factor"], ["psuAtxVersion", "ATX version"], ["psuModularity", "Modular cables"],
     ] },
-    { title: "Rendement et bruit", fields: [
-      ["psuEfficiency", "Certification 80 PLUS"], ["psuCybeneticsEfficiency", "Rendement Cybenetics"], ["psuCybeneticsNoise", "Bruit Cybenetics"], ["psuFanMm", "Ventilateur", "mm"],
-      ["psuFanBearing", "Roulement"], ["psuHybridMode", "Arrêt du ventilateur à faible charge"],
+    { title: "Efficiency and noise", fields: [
+      ["psuEfficiency", "80 PLUS rating"], ["psuCybeneticsEfficiency", "Cybenetics efficiency"], ["psuCybeneticsNoise", "Cybenetics noise"], ["psuFanMm", "Fan", "mm"],
+      ["psuFanBearing", "Bearing"], ["psuHybridMode", "Fan stops at low load"],
     ] },
-    { title: "Connecteurs", fields: [
-      ["psuAtx24pinCount", "ATX 24 broches"], ["psuEpsCount", "Processeur 4+4 broches"], ["psuPcie8pinCount", "PCIe 6+2 broches"], ["psuPcie16pinCount", "PCIe 16 broches"],
-      ["psuPcie16pinType", "Type du 16 broches"], ["psuSataCount", "SATA"], ["psuMolexCount", "Molex"], ["psuConnectorNotes", "Détail"],
+    { title: "Connectors", fields: [
+      ["psuAtx24pinCount", "24-pin ATX"], ["psuEpsCount", "4+4-pin processor"], ["psuPcie8pinCount", "6+2-pin PCIe"], ["psuPcie16pinCount", "16-pin PCIe"],
+      ["psuPcie16pinType", "16-pin type"], ["psuSataCount", "SATA"], ["psuMolexCount", "Molex"], ["psuConnectorNotes", "Details"],
     ] },
-    { title: "Dimensions et garantie", fields: [
-      ["psuLengthMm", "Longueur", "mm"], ["psuWidthMm", "Largeur", "mm"], ["psuHeightMm", "Hauteur", "mm"], ["psuWeightKg", "Poids", "kg"], ["psuWarrantyYears", "Garantie", "ans"],
+    { title: "Dimensions and warranty", fields: [
+      ["psuLengthMm", "Length", "mm"], ["psuWidthMm", "Width", "mm"], ["psuHeightMm", "Height", "mm"], ["psuWeightKg", "Weight", "kg"], ["psuWarrantyYears", "Warranty", "years"],
     ] },
-    { title: SOURCES, fields: [["psuSpecSource", "Caractéristiques"], ["psuNotes", "Notes"]] },
+    { title: SOURCES, fields: [["psuSpecSource", "Specifications"], ["psuNotes", "Notes"]] },
   ],
   componentPcieSwitch: [
     { title: "Switch", fields: [
-      ["pcieSwitchModel", "Modèle"], ["pcieSwitchChip", "Puce"], ["pcieSwitchPcieVersion", "Version PCIe"], ["pcieSwitchLanes", "Lignes PCIe"], ["pcieSwitchGpuPorts", "Ports pour cartes graphiques"],
-      ["pcieSwitchGpuPortLanes", "Lignes par carte"], ["pcieSwitchUpstreamLanes", "Lignes vers le processeur"], ["pcieSwitchPowerW", "Consommation", "W"], ["pcieSwitchMotherboardFormFactors", "Cartes mères"],
+      ["pcieSwitchModel", "Model"], ["pcieSwitchChip", "Chip"], ["pcieSwitchPcieVersion", "PCIe version"], ["pcieSwitchLanes", "PCIe lanes"], ["pcieSwitchGpuPorts", "Ports for graphics cards"],
+      ["pcieSwitchGpuPortLanes", "Lanes per card"], ["pcieSwitchUpstreamLanes", "Lanes to the processor"], ["pcieSwitchPowerW", "Power draw", "W"], ["pcieSwitchMotherboardFormFactors", "Motherboards"],
     ] },
-    { title: "Dimensions", fields: [["pcieSwitchLengthMm", "Longueur", "mm"], ["pcieSwitchWidthMm", "Largeur", "mm"]] },
-    { title: SOURCES, fields: [["pcieSwitchSpecSource", "Caractéristiques"], ["pcieSwitchNotes", "Notes"]] },
+    { title: "Dimensions", fields: [["pcieSwitchLengthMm", "Length", "mm"], ["pcieSwitchWidthMm", "Width", "mm"]] },
+    { title: SOURCES, fields: [["pcieSwitchSpecSource", "Specifications"], ["pcieSwitchNotes", "Notes"]] },
   ],
 };
 
 /** Choices of the ACF lists that need words. The others are shown as they are: "ATX", "AM5"… */
 const CHOICES: Record<string, Record<string, string>> = {
-  marketStatus: { announced: "Annoncé", available: "Disponible", discontinued: "Arrêté" },
-  powerConnectors: { "6_pin": "6 broches", "8_pin": "8 broches", "12vhpwr": "12VHPWR", "12v_2x6": "12V-2x6" },
-  gpuCoolingType: { air: "À air", liquid: "Liquide", hybrid: "Hybride", passive: "Passif, sans ventilateur" },
+  marketStatus: { announced: "Announced", available: "Available", discontinued: "Discontinued" },
+  powerConnectors: { "6_pin": "6-pin", "8_pin": "8-pin", "12vhpwr": "12VHPWR", "12v_2x6": "12V-2x6" },
+  gpuCoolingType: { air: "Air", liquid: "Liquid", hybrid: "Hybrid", passive: "Passive, no fan" },
   "gpuAi.aiComputeUnitType": {
-    nvidia_tensor_cores: "Cœurs Tensor", amd_ai_accelerators: "Accélérateurs IA AMD", amd_matrix_cores: "Cœurs Matrix AMD", intel_xmx: "Intel XMX", generic_ai_units: "Unités IA", other: "Autre",
+    nvidia_tensor_cores: "Tensor cores", amd_ai_accelerators: "AMD AI accelerators", amd_matrix_cores: "AMD Matrix cores", intel_xmx: "Intel XMX", generic_ai_units: "AI units", other: "Other",
   },
   "gpuAi.aiMemoryBandwidthType": {
-    vram_bandwidth: "Mémoire vidéo", cache_bandwidth: "Cache", shared_memory_bandwidth: "Mémoire partagée", dedicated_memory_bandwidth: "Mémoire dédiée",
-    theoretical_bandwidth: "Théorique", measured_bandwidth: "Mesuré",
+    vram_bandwidth: "Video memory", cache_bandwidth: "Cache", shared_memory_bandwidth: "Shared memory", dedicated_memory_bandwidth: "Dedicated memory",
+    theoretical_bandwidth: "Theoretical", measured_bandwidth: "Measured",
   },
-  cpuSegment: { desktop: "PC de bureau", laptop: "Portable", workstation: "Station de travail", server: "Serveur", embedded: "Embarqué", soc: "SoC" },
-  motherboardSegment: { desktop: "PC de bureau", workstation: "Station de travail", server: "Serveur", embedded: "Embarqué" },
-  motherboardFormFactor: { other: "Autre" },
-  cpuPackageType: { other: "Autre" },
-  source: { CPU: "Processeur", Other: "Autre" },
-  interface: { "PCIe and SATA": "PCIe et SATA", Other: "Autre" },
-  type: { CPU: "Processeur", Chassis: "Boîtier", Pump: "Pompe", Other: "Autre" },
+  cpuSegment: { desktop: "Desktop", laptop: "Laptop", workstation: "Workstation", server: "Server", embedded: "Embedded", soc: "SoC" },
+  motherboardSegment: { desktop: "Desktop", workstation: "Workstation", server: "Server", embedded: "Embedded" },
+  motherboardFormFactor: { other: "Other" },
+  cpuPackageType: { other: "Other" },
+  source: { CPU: "Processor" },
+  type: { CPU: "Processor", Chassis: "Case" },
   caseType: {
-    "Full Tower": "Grande tour", "Mid Tower": "Moyenne tour", "Mini Tower": "Mini tour", "Small Form Factor": "Petit format", "Open Frame": "Châssis ouvert", Rackmount: "Rack",
+    "Full Tower": "Full tower", "Mid Tower": "Mid tower", "Mini Tower": "Mini tower", "Small Form Factor": "Small form factor", "Open Frame": "Open frame", Rackmount: "Rack",
   },
-  psuModularity: { full: "Tous", semi: "Une partie", none: "Aucun" },
-  ramEcc: { none: "Aucune", "on-die": "Dans la puce seulement", full: "Complète" },
+  psuModularity: { full: "All", semi: "Some", none: "None" },
+  ramEcc: { none: "None", "on-die": "On-die only", full: "Full" },
 };
 
 /* ---- the query ---- */
@@ -364,8 +363,8 @@ export type Value =
   | { kind: "table"; head: string[]; rows: string[][] };
 export type SheetSection = { title: string; items: { name: string; label: string; value: Value }[] };
 
-const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
-const day = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" });
+const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+const day = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 
 export function formatDate(value: unknown) {
   const date = typeof value === "string" ? new Date(value) : null;
@@ -377,8 +376,8 @@ export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, 
 
 /** 0 when the part is sold with another one. */
 export function formatPrice(amount: number, currency: string | undefined) {
-  if (amount === 0) return "Inclus";
-  return new Intl.NumberFormat("fr-FR", { ...(currency && { style: "currency", currency }), trailingZeroDisplay: "stripIfInteger" }).format(amount);
+  if (amount === 0) return "Included";
+  return new Intl.NumberFormat("en-US", { ...(currency && { style: "currency", currency }), trailingZeroDisplay: "stripIfInteger" }).format(amount);
 }
 
 /** With a space that never breaks before the unit. */
@@ -386,7 +385,7 @@ export const formatNumber = (value: number, unit?: string) => number.format(valu
 
 /** Null when the field is empty. An unticked box also is: WordPress does not tell a "no" from a box nobody looked at. */
 function textOf(name: string, value: unknown, unit?: string): string | null {
-  if (value === true) return "Oui";
+  if (value === true) return "Yes";
   if (typeof value === "number") return formatNumber(value, unit);
   if (Array.isArray(value)) return value.map((one) => CHOICES[name]?.[one] ?? one).join(", ") || null;
   if (typeof value !== "string" || !value.trim()) return null;
@@ -420,7 +419,7 @@ const read = (group: unknown, name: string) =>
 export function toSheet(component: Sheet): SheetSection[] {
   const sections = new Map<string, SheetSection>();
   for (const [group, parts] of Object.entries(GROUPS)) {
-    // A processor also has a "Mémoire" section: it must not set the order of a motherboard.
+    // A processor also has a "Memory" section: it must not set the order of a motherboard.
     if (!parts.some(({ fields }) => fields.some((field) => valueOf(field, read(component[group], field[0]))))) continue;
     for (const { title, fields } of parts) {
       const section = sections.get(title) ?? { title, items: [] };
@@ -454,12 +453,12 @@ export function leadOf(text: string) {
 export type Dimension = { axis: "x" | "y" | "z"; label: string; text: string };
 
 const DIMENSIONS: Record<string, [axis: Dimension["axis"], group: string, name: string, label: string][]> = {
-  case: [["x", "componentCase", "caseWidthMm", "Largeur"], ["y", "componentCase", "caseHeightMm", "Hauteur"], ["z", "componentCase", "caseDepthMm", "Profondeur"]],
-  motherboard: [["x", "componentMotherboard", "motherboardDimensionsWidthMm", "Largeur"], ["z", "componentMotherboard", "motherboardDimensionsHeightMm", "Hauteur"]],
-  ram: [["x", "componentRam", "ramLengthMm", "Longueur"], ["y", "componentRam", "ramHeightMm", "Hauteur"], ["z", "componentRam", "ramThicknessMm", "Épaisseur"]],
-  "pcie-switch": [["x", "componentPcieSwitch", "pcieSwitchLengthMm", "Longueur"], ["z", "componentPcieSwitch", "pcieSwitchWidthMm", "Largeur"]],
-  gpu: [["x", "componentGpu", "gpuLengthMm", "Longueur"], ["y", "componentGpu", "gpuHeightMm", "Hauteur"], ["z", "componentGpu", "gpuThicknessMm", "Épaisseur"]],
-  psu: [["x", "componentPsu", "psuWidthMm", "Largeur"], ["y", "componentPsu", "psuHeightMm", "Hauteur"], ["z", "componentPsu", "psuLengthMm", "Longueur"]],
+  case: [["x", "componentCase", "caseWidthMm", "Width"], ["y", "componentCase", "caseHeightMm", "Height"], ["z", "componentCase", "caseDepthMm", "Depth"]],
+  motherboard: [["x", "componentMotherboard", "motherboardDimensionsWidthMm", "Width"], ["z", "componentMotherboard", "motherboardDimensionsHeightMm", "Height"]],
+  ram: [["x", "componentRam", "ramLengthMm", "Length"], ["y", "componentRam", "ramHeightMm", "Height"], ["z", "componentRam", "ramThicknessMm", "Thickness"]],
+  "pcie-switch": [["x", "componentPcieSwitch", "pcieSwitchLengthMm", "Length"], ["z", "componentPcieSwitch", "pcieSwitchWidthMm", "Width"]],
+  gpu: [["x", "componentGpu", "gpuLengthMm", "Length"], ["y", "componentGpu", "gpuHeightMm", "Height"], ["z", "componentGpu", "gpuThicknessMm", "Thickness"]],
+  psu: [["x", "componentPsu", "psuWidthMm", "Width"], ["y", "componentPsu", "psuHeightMm", "Height"], ["z", "componentPsu", "psuLengthMm", "Length"]],
 };
 
 export const toDimensions = (category: string, component: Sheet): Dimension[] =>
@@ -472,30 +471,30 @@ export const toDimensions = (category: string, component: Sheet): Dimension[] =>
 
 const MEASURES: Record<string, [group: string, name: string, label: string, unit?: string][]> = {
   gpu: [
-    ["componentGpu", "vramCapacityGb", "Mémoire vidéo", "Go"], ["componentGpu", "memoryBandwidthGbs", "Débit de la mémoire", "Go/s"],
-    ["componentGpu", "fp32PerformanceTflops", "Calcul en FP32", "TFLOPS"], ["componentGpu", "gpuPowerW", "Consommation", "W"],
+    ["componentGpu", "vramCapacityGb", "Video memory", "GB"], ["componentGpu", "memoryBandwidthGbs", "Memory bandwidth", "GB/s"],
+    ["componentGpu", "fp32PerformanceTflops", "FP32 compute", "TFLOPS"], ["componentGpu", "gpuPowerW", "Power draw", "W"],
   ],
   cpu: [
-    ["componentCpu", "cpuCoreCount", "Cœurs"], ["componentCpu", "cpuBoostClockMhz", "Fréquence boost", "MHz"],
-    ["componentCpu", "cpuL3TotalMb", "Cache L3", "Mo"], ["componentCpu", "cpuMemoryBandwidthGbs", "Débit de la mémoire", "Go/s"],
+    ["componentCpu", "cpuCoreCount", "Cores"], ["componentCpu", "cpuBoostClockMhz", "Boost clock", "MHz"],
+    ["componentCpu", "cpuL3TotalMb", "L3 cache", "MB"], ["componentCpu", "cpuMemoryBandwidthGbs", "Memory bandwidth", "GB/s"],
   ],
   motherboard: [
-    ["componentMotherboard", "motherboardMemoryMaxGb", "Mémoire maximale", "Go"], ["componentMotherboard", "motherboardDimmCount", "Emplacements mémoire"],
-    ["componentMotherboard", "motherboardPcieX16Count", "Ports PCIe x16"], ["componentMotherboard", "motherboardM2Count", "Emplacements M.2"],
+    ["componentMotherboard", "motherboardMemoryMaxGb", "Maximum memory", "GB"], ["componentMotherboard", "motherboardDimmCount", "Memory slots"],
+    ["componentMotherboard", "motherboardPcieX16Count", "PCIe x16 slots"], ["componentMotherboard", "motherboardM2Count", "M.2 slots"],
   ],
   ram: [
-    ["componentRam", "ramModuleCapacityGb", "Capacité par barrette", "Go"], ["componentRam", "ramSpeedMts", "Vitesse", "MT/s"], ["componentRam", "ramCasLatency", "Latence CAS"],
+    ["componentRam", "ramModuleCapacityGb", "Capacity per stick", "GB"], ["componentRam", "ramSpeedMts", "Speed", "MT/s"], ["componentRam", "ramCasLatency", "CAS latency"],
   ],
   case: [
-    ["componentCase", "caseMaxGpuLengthMm", "Place pour la carte graphique", "mm"], ["componentCase", "caseMaxGpuSlots", "Équerres d’extension"],
-    ["componentCase", "caseMaxCoolerHeightMm", "Place pour le ventirad", "mm"], ["componentCase", "caseFansIncluded", "Ventilateurs fournis"],
+    ["componentCase", "caseMaxGpuLengthMm", "Room for the graphics card", "mm"], ["componentCase", "caseMaxGpuSlots", "Expansion slots"],
+    ["componentCase", "caseMaxCoolerHeightMm", "Room for the cooler", "mm"], ["componentCase", "caseFansIncluded", "Fans included"],
   ],
   psu: [
-    ["componentPsu", "psuPowerW", "Puissance", "W"], ["componentPsu", "psuPcie8pinCount", "Prises PCIe 6+2 broches"], ["componentPsu", "psuSataCount", "Prises SATA"],
+    ["componentPsu", "psuPowerW", "Power", "W"], ["componentPsu", "psuPcie8pinCount", "6+2-pin PCIe connectors"], ["componentPsu", "psuSataCount", "SATA connectors"],
   ],
   "pcie-switch": [
-    ["componentPcieSwitch", "pcieSwitchGpuPorts", "Cartes graphiques"], ["componentPcieSwitch", "pcieSwitchLanes", "Lignes PCIe"],
-    ["componentPcieSwitch", "pcieSwitchGpuPortLanes", "Lignes par carte"],
+    ["componentPcieSwitch", "pcieSwitchGpuPorts", "Graphics cards"], ["componentPcieSwitch", "pcieSwitchLanes", "PCIe lanes"],
+    ["componentPcieSwitch", "pcieSwitchGpuPortLanes", "Lanes per card"],
   ],
 };
 
@@ -526,9 +525,9 @@ export function toMeasures(category: string, component: Peer, peers: Peer[]): Me
     const text = formatNumber(value, unit);
     if (low === undefined || high === undefined || low === high) return [{ label, value, text, rank: null, scale: null }];
     const below = others.filter(({ other }) => other < value).length;
-    const rank = value === high ? `La valeur la plus haute sur ${others.length} pièces`
-      : value === low ? `La valeur la plus basse sur ${others.length} pièces`
-        : `Dépasse ${below} ${below > 1 ? "pièces" : "pièce"} sur ${others.length}`;
+    const rank = value === high ? `The highest of ${others.length} parts`
+      : value === low ? `The lowest of ${others.length} parts`
+        : `Higher than ${below} of ${others.length} parts`;
     return [{
       label, value, text, rank,
       scale: {

@@ -33,7 +33,7 @@ npm run build
 | `lib/requests/` | Requêtes GraphQL, une par type de contenu |
 | `lib/configurator.ts` | Transforme les fiches WordPress en étapes et en pièces, calcule les quantités, lit et écrit la config dans l'URL |
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |
-| `lib/specSheet.ts` | Tous les champs affichés sur la fiche d'un composant, avec leur nom français, leur unité et leur section, les dimensions cotées et les valeurs comparées |
+| `lib/specSheet.ts` | Tous les champs affichés sur la fiche d'un composant, avec leur nom en anglais, leur unité et leur section, les dimensions cotées et les valeurs comparées |
 | `lib/shelf.ts` | Filtres et tri du carrousel, affichés au-delà de 12 pièces. La marque de la puce vient de `gpuArchitecture` : ajoute une nouvelle architecture dans `MAKERS` |
 | `lib/localAi.ts` | Estimations de tokens/s, avec leurs sources en commentaire |
 
@@ -48,6 +48,7 @@ WordPress est la seule source des données : aucune pièce, aucun prix, aucune c
 - Un champ ACF à choix renvoie toujours une liste, même avec un seul choix.
 - Une fiche décrit **une seule pièce**, capacité et prix compris : une barrette, une carte graphique, une alimentation. Le site multiplie par la quantité.
 - Un prix à 0 veut dire que la pièce est vendue avec une autre : le site affiche « Included ».
+- Les textes des fiches (description, notes, détails) s'affichent sur le site : écris-les en anglais.
 - Un champ vide reste possible partout. Le site doit marcher sans, et ne jamais inventer de valeur.
 
 Le WordPress est celui du site en ligne : toute modification d'une fiche est visible aussitôt. Ne change rien dedans sans demande de l'utilisateur, et donne la source des caractéristiques et des prix que tu saisis.
@@ -151,7 +152,8 @@ Tant que le visiteur n'a pas choisi de modèle, le site propose le plus gros qui
 
 ## Règles de travail
 
-- L'accueil et `/build` sont en anglais, les pages `/components` en français. Réponds à l'utilisateur en français, simplement.
+- Tout le site est en anglais : textes, unités (GB, pas Go), dates, nombres, messages d'erreur, `aria-label` et titres d'onglet. Aucun mot français ne doit s'afficher.
+- Réponds à l'utilisateur en français, simplement.
 - Styles : modules CSS pour les blocs et le configurateur.
 - Commentaires en anglais, seulement pour une unité, une source ou une raison que le code ne montre pas.
 - Ne coupe et ne réduis aucune animation selon le réglage « Réduire les animations » du système : pas de `prefers-reduced-motion`, ni en CSS ni en JavaScript.

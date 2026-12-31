@@ -78,6 +78,8 @@ await wp.drafts();                       // relit les brouillons avec la requêt
 
 `fill` ne modifie que les brouillons. Il refuse un champ ou un choix inconnu, relit la fiche et donne les écarts dans `wrong`. Un appel du navigateur s'arrête au bout de 15 s : traite deux ou trois fiches à la fois.
 
+Écris tous les textes en anglais, notes et sources comprises : la page de la pièce les affiche.
+
 Remplis d'abord les champs lus par le configurateur (`lib/requests/component.ts`), puis le reste de ce que tu as vérifié. Pour un nouveau choix dans une liste, comme un socket : exporte le groupe de champs dans ACF > Outils, garde ce fichier, ajoute le choix, puis exporte à nouveau et vérifie que rien d'autre n'a changé.
 
 À la fin, `parts.mjs list` avec les brouillons ne doit plus montrer d'impasse.
