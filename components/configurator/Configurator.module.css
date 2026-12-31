@@ -49,7 +49,7 @@
 }
 
 .root p,
-.root h2,
+.root h1,
 .root h3 {
   margin: 0;
 }
@@ -422,12 +422,12 @@
   opacity: 0;
 }
 
-.root .intro h2 {
+.root .intro h1 {
   margin-bottom: 14px;
   font-size: clamp(38px, 3.7vw, 64px);
 }
 
-.root :is(h2, h3) {
+.root :is(h1, h3) {
   font-family: var(--font-title), system-ui, sans-serif;
   font-stretch: 114%;
   font-weight: 700;
@@ -1353,7 +1353,7 @@
     padding: 14px var(--edge) 0;
   }
 
-  .root .intro h2 {
+  .root .intro h1 {
     font-size: 34px;
   }
 

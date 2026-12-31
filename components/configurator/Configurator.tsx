@@ -182,7 +182,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   const size = step.id === "ram" ? part?.stick.capacity : part?.vram?.capacity;
 
   return (
-    <section id="build" ref={root} className={`${styles.root} ${archivo.variable} ${sofia.variable}`} data-night={done || undefined} aria-labelledby="build-title"
+    <section ref={root} className={`${styles.root} ${archivo.variable} ${sofia.variable}`} data-night={done || undefined} aria-labelledby="build-title"
       style={{ "--count": open.length + 1 } as CSSProperties}>
       <BuildStage build={build} root={root} onPick={reach} onCarry={setTried}
         onDrop={(slug) => {
@@ -208,7 +208,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
       </div>
 
       <div className={styles.intro} data-hidden={chosen.length > 0 || shown ? true : undefined}>
-        <h2 id="build-title">Make <span>your build</span></h2>
+        <h1 id="build-title">Make <span>your build</span></h1>
         <p>Every part you choose goes straight into the PC.</p>
       </div>
 
