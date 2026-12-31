@@ -11,6 +11,8 @@ export type Part = {
   specs: string[];
   /** 0 when the part is sold with another one. */
   price: { amount: number; currency: string } | null;
+  /** The price is the one at launch: the current one is unknown. */
+  launchPrice: boolean;
   model: string | null;
   facts: Omit<Facts, "count">;
   /** How many parts it takes: sockets and slots of a motherboard, ports of a PCIe switch, bays of a case. */
@@ -101,6 +103,7 @@ function toPart(component: BuildComponent): Part {
       ram?.ramCasLatency && `CL${ram.ramCasLatency}`,
     ].filter((spec): spec is string => Boolean(spec)),
     price: amount != null && currency && /^[A-Z]{3}$/.test(currency) ? { amount, currency } : null,
+    launchPrice: general?.currentPrice == null,
     model: general?.model3dGlb?.node?.mediaItemUrl ?? null,
     facts: {
       socket,

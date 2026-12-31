@@ -8,11 +8,13 @@ import {
 } from "@/lib/configurator";
 import { bodoni, sofia } from "@/lib/fonts";
 import type { Model } from "@/lib/localAi";
+import { compare, matches, NO_FILTERS, worthFiltering } from "@/lib/shelf";
 import BuildStage from "./BuildStage";
 import LocalAi from "./LocalAi";
 import PartNote from "./PartNote";
 import Picture from "./Picture";
 import Shelf, { type Option } from "./Shelf";
+import ShelfFilters from "./ShelfFilters";
 import { useBuild } from "./useBuild";
 import styles from "./Configurator.module.css";
 
@@ -73,6 +75,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   /* a part that was just put in with the mouse or a finger */
   const [fresh, setFresh] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [filters, setFilters] = useState(NO_FILTERS);
   const root = useRef<HTMLElement>(null);
   const rail = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -91,7 +94,10 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
     const count = countOf(step.id, fitted);
     // A part that is already in stays selectable, so it can be seen and removed.
     return { option, count, price: priceOf(step.id, option, count), found, checked, impossible: !checked && found[0]?.level === "blocking" };
-  }).sort((a, b) => Number(a.impossible) - Number(b.impossible));
+  });
+  const filtered = worthFiltering(step.parts);
+  const shelf = (filtered ? options.filter(({ option }) => matches(option, filters)).sort((a, b) => compare(a.option, b.option, filters.sort)) : [...options])
+    .sort((a, b) => Number(a.impossible) - Number(b.impossible));
   const trial = options.find(({ option, checked }) => !checked && option.slug === tried);
   const placed = options.find(({ checked }) => checked);
   const shown = done ? undefined : trial ?? placed;
@@ -247,9 +253,10 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
       </nav>
 
       {!done && (
-        <Shelf key={step.id} step={step} heading={heading} options={options} onTry={setTried}
+        <Shelf key={step.id} step={step} heading={heading} options={shelf} onTry={setTried}
           title={<>Pick the <span>{inline(step.label)}</span></>} hint="Click one, or drag it into the PC."
-          onChoose={choose} />
+          onChoose={choose} order={filtered ? filters : null}
+          filters={filtered && <ShelfFilters parts={step.parts} filters={filters} onChange={setFilters} />} />
       )}
 
       <div className={styles.side} data-covers hidden={done}>
@@ -294,7 +301,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
         </p>
         <div className={styles.tools} inert={chosen.length === 0}>
           <button type="button" onClick={copyLink}>{copied ? "Link copied" : "Copy link"}</button>
-          <button type="button" className={styles.reset} onClick={() => { change({}, DEFAULT_COUNTS); go(steps[0].id); }}>
+          <button type="button" className={styles.reset} onClick={() => { change({}, DEFAULT_COUNTS); setFilters(NO_FILTERS); go(steps[0].id); }}>
             <svg viewBox="0 0 24 24" aria-hidden><path d="M5.2 8.2A8 8 0 1 1 4 12.6M4.6 3.6v4.9h4.9" /></svg>
             Reset
           </button>
