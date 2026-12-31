@@ -22,12 +22,12 @@ npm run build
 | `app/page.tsx` | Accueil : les blocs WordPress |
 | `app/build/page.tsx` | Page `/build` : le configurateur. Les anciens liens `/?config=…` y sont redirigés (`next.config.ts`) |
 | `app/components/` | Liste et fiche des composants |
-| `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
+| `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D, et avec `lit` les ventilateurs s'allument. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
 | `app/api/wordpress-media/` | Relais pour les GLB, limité aux fichiers envoyés sur notre WordPress |
 | `components/adapter/componentAdapter.tsx` | Associe chaque bloc WordPress à son composant React |
 | `components/block/` | Les blocs de page |
 | `components/lighthouse/` | Scène 3D du hero |
-| `components/depths/` | Suite de l'accueil, sous l'eau : les cartes graphiques à la profondeur de leur mémoire parmi les modèles d'IA (`CardDepths`), puis un PC complet et son coût (`DeepBuild`). `shoals.ts` dessine les bancs de poissons, un par Go. Leurs champs ACF donnent les textes et les fiches choisies, `lib/depths.ts` la place de chacune ; les chiffres viennent des fiches |
+| `components/depths/` | Suite de l'accueil, sous l'eau, où un poisson vaut toujours 1 Go. `LocalAiIntro` explique l'IA locale (la ville et son câble pour le cloud, la carte qui s'éclaire seule pour le local). `CardDepths` met chaque carte graphique dans un casier, à la profondeur de sa mémoire : sa lumière attire le banc du modèle (`shoals.ts`). `TokenSpeed` compare VRAM et RAM, avec une réponse écrite à la vraie vitesse (`flow.ts`). `DeepBuild` montre un PC complet et son coût. `water.ts` dessine la lumière dans l'eau, `Net.tsx` les casiers et les filets, `lib/depths.ts` donne la place de chacun. Les chiffres viennent des fiches. Les textes et les fiches choisies viennent de champs ACF, sauf pour `LocalAiIntro` et `TokenSpeed`, encore en dur (`CONTENT`) et ajoutés dans `app/page.tsx` en attendant leur bloc |
 | `components/configurator/Configurator.tsx` | Interface du configurateur : étapes, choix, prix |
 | `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` |
 | `components/configurator/LocalAi.tsx` | Résultats en IA locale et réglages, une fois le PC allumé. `ModelShelf.tsx` est l'étagère des modèles : un point par Go, en VRAM, en RAM ou en trop |

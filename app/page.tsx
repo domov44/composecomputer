@@ -1,6 +1,7 @@
 
 import ComponentAdapter, { type ContentBlock } from '@/components/adapter/componentAdapter';
 import LocalAiIntro from '@/components/block/LocalAiIntro';
+import TokenSpeed from '@/components/block/TokenSpeed';
 import { getPage } from '@/lib/requests/web_page';
 import type { Metadata } from 'next';
 import { Fragment } from 'react';
@@ -37,8 +38,9 @@ export default async function Page() {
       {contentPage.map((block, index) => (
         <Fragment key={index}>
           <ComponentAdapter data={block} />
-          {/* until it is a block of its own in WordPress */}
+          {/* until they are blocks of their own in WordPress */}
           {index === 0 && <LocalAiIntro />}
+          {index === 1 && <TokenSpeed />}
         </Fragment>
       ))}
     </main>
