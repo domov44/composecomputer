@@ -22,6 +22,8 @@ const OTHER: Stand = { span: 0, tilt: 20, turn: 35 };
 const RADIANS = Math.PI / 180;
 /* a long lens, like a product photo */
 const LENS = 14;
+/** How far out of sight the parts of a shelf are loaded, on each side: half of what it shows. */
+const AHEAD = "0px 50%";
 
 type Picture = {
   canvas: HTMLCanvasElement;
@@ -134,6 +136,33 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
     canvas.dataset.drawn = "";
   }
 
+  /* a shelf only loads the parts in sight and their neighbours */
+  const waiting = new Set<HTMLCanvasElement>();
+  let shelf: Element | null = null, watcher: IntersectionObserver | null = null;
+
+  function watch(canvas: HTMLCanvasElement, row: Element) {
+    if (row !== shelf) {
+      watcher?.disconnect();
+      waiting.clear();
+      shelf = row;
+      watcher = new IntersectionObserver((entries) => {
+        let order = 0;
+        for (const { isIntersecting, target } of entries) {
+          const near = target as HTMLCanvasElement;
+          if (isIntersecting && waiting.has(near)) { forget(near); void add(near, order++ * 0.05); }
+        }
+      }, { root: row, rootMargin: AHEAD });
+    }
+    if (waiting.has(canvas)) return;
+    waiting.add(canvas);
+    watcher?.observe(canvas);
+  }
+
+  function forget(canvas: HTMLCanvasElement) {
+    waiting.delete(canvas);
+    watcher?.unobserve(canvas);
+  }
+
   /* the part under the pointer turns with it */
   function follow(event: PointerEvent) {
     const card = event.pointerType === "mouse" && !event.buttons && event.type !== "pointerleave" && event.target instanceof Element
@@ -151,7 +180,7 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
   }
   root.addEventListener("pointermove", follow, { signal });
   root.addEventListener("pointerleave", follow, { signal });
-  signal.addEventListener("abort", () => { for (const picture of [...pictures.values()]) drop(picture); }, { once: true });
+  signal.addEventListener("abort", () => { watcher?.disconnect(); for (const picture of [...pictures.values()]) drop(picture); }, { once: true });
 
   return {
     /** Match the canvases of the page. */
@@ -161,8 +190,13 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
         const { model, look = "" } = picture.canvas.dataset;
         if (!found.has(picture.canvas) || model !== picture.src || look !== picture.look) drop(picture);
       }
-      let order = 0;
-      for (const canvas of found) if (!pictures.has(canvas)) void add(canvas, canvas.closest("[data-part]") ? order++ * 0.05 : 0);
+      for (const canvas of waiting) if (!found.has(canvas)) forget(canvas);
+      for (const canvas of found) {
+        if (pictures.has(canvas)) continue;
+        const row = canvas.closest("[data-part]")?.parentElement;
+        if (row) watch(canvas, row);
+        else void add(canvas, 0);
+      }
     },
     refresh() { for (const picture of pictures.values()) picture.stale = true; },
     /** Returns true if something was drawn, so the scene must be too. */
