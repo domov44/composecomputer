@@ -1,167 +1,156 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import ModelViewer from "@/components/ModelViewer";
-import { getComponentBySlug } from "@/lib/requests/component";
+import { mediaUrl } from "@/components/configurator/Picture";
+import Scale from "@/components/part/Scale";
+import Show from "@/components/part/Show";
+import Specs from "@/components/part/Specs";
+import styles from "@/components/part/Part.module.css";
+import { findIssues } from "@/lib/compatibility";
+import { around, DEFAULT_COUNTS, factsOf, quantities, toSteps, type Selection, type Step } from "@/lib/configurator";
+import { archivo, sofia } from "@/lib/fonts";
+import { getBuildComponents, getComponentBySlug, getPeers, type ComponentSheet } from "@/lib/requests/component";
+import { formatDate, formatPrice, KINDS, leadOf, toDimensions, toMeasures, toSheet, type SheetSection } from "@/lib/specSheet";
 
 type Props = PageProps<"/components/[slug]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const component = await getComponentBySlug(slug);
-
+  const component = await getComponentBySlug((await params).slug);
   return {
-    title: component ? `${component.title} | Composants` : "Composant introuvable",
-    description: component
-      ? `${component.title} : marque, catégorie et modèles 3D disponibles.`
-      : undefined,
+    title: component ? `${component.title} | Compose Computer` : "Composant introuvable",
+    description: leadOf(component?.componentGeneral?.shortDescription ?? "") || undefined,
   };
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? value
-    : new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(date);
+/** A link to a whole PC with this part, without a warning if there is one. */
+function linkToBuild(steps: Step[], id: string, slug: string) {
+  const fitsWith = (levels: string[]) => (selection: Selection, step: string) =>
+    !findIssues(factsOf(steps, selection, quantities(steps, selection, DEFAULT_COUNTS).counts), step).some(({ level }) => levels.includes(level));
+  const plan = around(steps, id, slug, fitsWith(["blocking", "warning"])) ?? around(steps, id, slug, fitsWith(["blocking"]));
+  return plan && `/build?config=${Object.values(plan).join(",")}`;
 }
 
-function formatPrice(value?: number | null, currency?: string[] | null) {
-  if (value == null) return "—";
-  // Sold with another part.
-  if (value === 0) return "Inclus";
-  const code = currency?.[0];
-  if (code && /^[A-Z]{3}$/.test(code)) {
-    try {
-      return new Intl.NumberFormat("fr-FR", {
-        style: "currency",
-        currency: code,
-        maximumFractionDigits: 2,
-      }).format(value);
-    } catch {
-      // Fall back to the raw amount if WordPress contains an unsupported currency code.
-    }
-  }
-  return String(value);
+/** What the page knows besides the ACF fields. */
+function toRecord({ slug, databaseId, date, modified }: ComponentSheet, model: string | null | undefined): SheetSection {
+  const text = (name: string, label: string, value: string | null) => (value ? [{ name, label, value: { kind: "text" as const, text: value } }] : []);
+  return {
+    title: "À propos de cette fiche",
+    items: [
+      ...(model ? [{ name: "glb", label: "Modèle 3D", value: { kind: "link" as const, href: mediaUrl(model), text: "Télécharger le fichier GLB" } }] : []),
+      ...text("date", "Publiée le", formatDate(date)), ...text("modified", "Modifiée le", formatDate(modified)),
+      ...text("slug", "Identifiant", slug), ...text("databaseId", "Numéro WordPress", String(databaseId)),
+    ],
+  };
 }
 
 export default async function ComponentPage({ params }: Props) {
   const { slug } = await params;
-  const component = await getComponentBySlug(slug);
-
+  // The page still works without the comparison and the link to the configurator.
+  const optional = <Entry,>(request: Promise<Entry[]>) => request.catch((error) => {
+    console.error("Part:", error);
+    return [] as Entry[];
+  });
+  const [component, peers, parts] = await Promise.all([getComponentBySlug(slug), optional(getPeers()), optional(getBuildComponents())]);
   if (!component) notFound();
 
-  const brands = component.componentBrands?.nodes ?? [];
-  const categories = component.componentCategories?.nodes ?? [];
-  const models = component.models ?? [];
-  const general = component.componentGeneral;
+  const { title, componentGeneral: general } = component;
+  const category = component.componentCategories?.nodes[0];
+  const step = category?.slug ?? "";
+  const kind = category && (KINDS[step]?.[0] ?? category.name);
+  const brand = component.componentBrands?.nodes.map(({ name }) => name).join(", ");
+  const model = general?.model3dGlb?.node?.mediaItemUrl;
+  const currency = general?.currency?.[0];
+  const price = general?.currentPrice ?? general?.msrp;
+  const dimensions = toDimensions(step, component);
+  const measures = toMeasures(step, component, peers.filter((peer) => peer.componentCategories?.nodes[0]?.slug === step));
+  const build = parts.length > 0 ? linkToBuild(toSteps(parts), step, slug) : null;
+  const photos = [general?.mainImage?.node, ...(general?.gallery?.nodes ?? [])].filter((image) => image != null);
+
+  const money = (name: "currentPrice" | "msrp", label: string) => {
+    const amount = general?.[name];
+    return amount == null ? [] : [{ name, label, value: { kind: "text" as const, text: formatPrice(amount, currency) } }];
+  };
+  const lead = leadOf(general?.shortDescription ?? "");
+  const [first, ...rest] = toSheet(component);
+  const product: SheetSection = {
+    title: "Produit",
+    items: [
+      ...(brand ? [{ name: "brand", label: "Marque", value: { kind: "text" as const, text: brand } }] : []),
+      ...(category ? [{ name: "category", label: "Catégorie", value: { kind: "text" as const, text: kind ?? category.name } }] : []),
+      ...money("currentPrice", "Prix actuel"), ...money("msrp", "Prix de lancement"),
+      ...(first?.title === "Produit" ? first.items : []),
+    ],
+  };
+  const sections = [product, ...(first && first.title !== "Produit" ? [first] : []), ...rest, toRecord(component, model)];
+  const status = first?.items.find(({ name }) => name === "marketStatus")?.value;
+  const cta = <Link className={styles.primary} href={build ?? "/build"}>{build ? "Voir dans un PC complet" : "Ouvrir le configurateur"}</Link>;
 
   return (
-    <main className="component-page">
-      <Link className="component-back" href="/components">
-        ← Tous les composants
-      </Link>
-
-      <header className="component-heading">
-        <p className="component-eyebrow">Fiche composant</p>
-        <h1>{component.title}</h1>
-        <div className="component-tags" aria-label="Marques et catégories">
-          {brands.map((brand: any) => (
-            <span className="component-tag" key={brand.slug}>{brand.name}</span>
-          ))}
-          {categories.map((category: any) => (
-            <span className="component-tag component-tag-muted" key={category.slug}>
-              {category.name}
-            </span>
-          ))}
-        </div>
-      </header>
-
-      <section className="component-model-section" aria-labelledby="model-heading">
-        <div className="component-section-heading">
-          <div>
-            <p className="component-eyebrow">Aperçu interactif</p>
-            <h2 id="model-heading">Modèle 3D</h2>
+    <main lang="fr" className={`${styles.root} ${archivo.variable} ${sofia.variable}`}>
+      <Show key={slug} src={model ? mediaUrl(model) : null} step={step} title={title} dimensions={dimensions}>
+        <section className={styles.chapter} data-chapter="hero">
+          <div className={`${styles.pin} ${styles.hero}`} data-pin>
+            <p className={styles.top}>
+              <Link href="/components">Tous les composants</Link>
+              <span>{[kind, brand].filter(Boolean).join(", ")}</span>
+            </p>
+            <div className={styles.seat} data-seat />
+            {lead && <p className={styles.description}>{lead}</p>}
+            <div className={styles.offer}>
+              <p>
+                <strong>{price == null ? "Pas encore de prix" : formatPrice(price, currency)}</strong>
+                <small>
+                  {[price ? (general?.currentPrice == null ? "au lancement" : null) : null, status?.kind === "text" ? status.text : null].filter(Boolean).join(", ")}
+                </small>
+              </p>
+              {cta}
+            </div>
           </div>
-          {models.length > 0 && (
-            <span className="component-model-count">
-              {models.length} {models.length === 1 ? "modèle" : "modèles"}
-            </span>
-          )}
-        </div>
+        </section>
 
-        {models.length > 0 ? (
-          <div className="component-model-grid">
-            {models.map((model: any) => (
-              <article className="component-model-card" key={model.id}>
-                <ModelViewer model={model} />
-                <div className="component-model-caption">
-                  <h3>{model.title}</h3>
-                  <a href={model.sourceUrl} target="_blank" rel="noreferrer">
-                    Télécharger le fichier GLB ↗
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <p className="component-empty-model">Aucun modèle 3D n’est associé à ce composant.</p>
+        {dimensions.length > 0 && (
+          <section className={styles.chapter} data-chapter="plan">
+            <div className={`${styles.pin} ${styles.plan}`} data-pin>
+              <div className={styles.seat} data-seat />
+              <div className={styles.words}>
+                <h2>Ses vraies dimensions</h2>
+                <dl>{dimensions.map(({ axis, label, text }) => <div key={axis}><dt>{label}</dt><dd>{text}</dd></div>)}</dl>
+              </div>
+            </div>
+          </section>
         )}
-      </section>
 
-      <section className="component-info-section" aria-labelledby="product-heading">
-        <div className="component-section-heading">
-          <div>
-            <p className="component-eyebrow">Champs ACF · Component General</p>
-            <h2 id="product-heading">Données produit</h2>
-          </div>
-        </div>
-        <dl className="component-info-grid">
-          <div><dt>Nom commercial</dt><dd>{general?.commercialName || "—"}</dd></div>
-          <div><dt>Numéro de modèle</dt><dd>{general?.modelNumber || "—"}</dd></div>
-          <div><dt>Famille produit</dt><dd>{general?.productFamily || "—"}</dd></div>
-          <div><dt>Génération</dt><dd>{general?.generation || "—"}</dd></div>
-          <div><dt>Date de sortie</dt><dd>{formatDate(general?.releaseDate)}</dd></div>
-          <div><dt>Prix public conseillé</dt><dd>{formatPrice(general?.msrp, general?.currency)}</dd></div>
-          <div><dt>Prix actuel</dt><dd>{formatPrice(general?.currentPrice, general?.currency)}</dd></div>
-          <div><dt>Disponibilité</dt><dd>{general?.marketStatus?.join(", ") || "—"}</dd></div>
-          <div><dt>SKU fabricant</dt><dd>{general?.manufacturerSku || "—"}</dd></div>
-          <div><dt>EAN</dt><dd>{general?.ean || "—"}</dd></div>
-          {general?.manufacturerUrl && (
-            <div className="component-info-wide">
-              <dt>Page fabricant</dt>
-              <dd><a href={general.manufacturerUrl} target="_blank" rel="noreferrer">Ouvrir le site fabricant ↗</a></dd>
+        {measures.length > 0 && (
+          <section className={styles.chapter} data-chapter="night">
+            <div className={`${styles.pin} ${styles.night}`} data-pin>
+              <div className={styles.seat} data-seat />
+              <div className={styles.words}>
+                <h2>{measures.some(({ scale }) => scale) ? "Face aux autres" : "En chiffres"}</h2>
+                {measures.map(({ label, text, rank, scale }) => (
+                  <div key={label} className={styles.measure}>
+                    <h3>{label}</h3>
+                    <strong>{text}</strong>
+                    {rank && <small>{rank}</small>}
+                    {scale && <Scale slug={slug} label={label} scale={scale} />}
+                  </div>
+                ))}
+              </div>
             </div>
-          )}
-          {general?.shortDescription && (
-            <div className="component-info-wide">
-              <dt>Description</dt>
-              <dd>{general.shortDescription}</dd>
-            </div>
-          )}
-        </dl>
-      </section>
+          </section>
+        )}
+      </Show>
 
-      <section className="component-info-section" aria-labelledby="info-heading">
-        <div className="component-section-heading">
-          <div>
-            <p className="component-eyebrow">WordPress</p>
-            <h2 id="info-heading">Informations</h2>
-          </div>
+      {photos.length > 0 && (
+        <div className={styles.photos}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the size of the photos is unknown */}
+          {photos.map(({ sourceUrl, altText }) => <img key={sourceUrl} src={sourceUrl} alt={altText || title} loading="lazy" />)}
         </div>
-        <dl className="component-info-grid">
-          <div><dt>Marque</dt><dd>{brands.map((brand: any) => brand.name).join(", ") || "—"}</dd></div>
-          <div><dt>Catégorie</dt><dd>{categories.map((category: any) => category.name).join(", ") || "—"}</dd></div>
-          <div><dt>Slug</dt><dd>{component.slug}</dd></div>
-          <div><dt>Identifiant WordPress</dt><dd>{component.databaseId}</dd></div>
-          <div><dt>Publié le</dt><dd>{formatDate(component.date)}</dd></div>
-          <div><dt>Modifié le</dt><dd>{formatDate(component.modified)}</dd></div>
-          <div className="component-info-wide">
-            <dt>URL WordPress</dt>
-            <dd><a href={component.uri} target="_blank" rel="noreferrer">{component.uri} ↗</a></dd>
-          </div>
-        </dl>
-      </section>
+      )}
+      <Specs sections={sections} />
+      <footer className={styles.end}>
+        <p>Et dans un PC complet ?</p>
+        {cta}
+      </footer>
     </main>
   );
 }

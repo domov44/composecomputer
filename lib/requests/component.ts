@@ -1,12 +1,6 @@
+import { cache } from "react";
 import { fetchAPI } from "../fetchAPI";
-
-export type ComponentModel = {
-  id: number;
-  slug: string;
-  title: string;
-  sourceUrl: string;
-  mimeType: string;
-};
+import { MEASURE_FIELDS, SPEC_FIELDS, type Peer } from "../specSheet";
 
 const COMPONENT_FIELDS = `
   id
@@ -68,33 +62,73 @@ export async function getComponents() {
   return data?.components?.nodes ?? [];
 }
 
-export async function getComponentBySlug(slug: string) {
+type Terms = { nodes: { name: string; slug: string }[] } | null;
+type Image = { sourceUrl: string; altText: string | null };
+
+/** Everything WordPress knows about a part. The technical groups are read by `lib/specSheet.ts`. */
+export type ComponentSheet = Peer & {
+  databaseId: number;
+  date: string | null;
+  modified: string | null;
+  componentBrands: Terms;
+  componentCategories: Terms;
+  componentGeneral: {
+    commercialName: string | null;
+    msrp: number | null;
+    currentPrice: number | null;
+    currency: string[] | null;
+    shortDescription: string | null;
+    marketStatus: string[] | null;
+    mainImage: { node: Image | null } | null;
+    gallery: { nodes: Image[] } | null;
+    model3dGlb: { node: { mediaItemUrl: string } | null } | null;
+  } | null;
+};
+
+/* the page and its metadata ask for the same part */
+export const getComponentBySlug = cache(async (slug: string): Promise<ComponentSheet | null> => {
   const data = await fetchAPI(
     `
       query GetComponentBySlug($slug: ID!) {
         component(id: $slug, idType: SLUG) {
           ${COMPONENT_FIELDS}
+          componentGeneral {
+            mainImage { node { sourceUrl altText } }
+            gallery { nodes { sourceUrl altText } }
+          }
+          ${SPEC_FIELDS}
         }
       }
     `,
     { variables: { slug } },
   );
+  return data?.component ?? null;
+});
 
-  const component = data?.component;
-  if (!component) return null;
+/** Every part with the values compared on its page. */
+export async function getPeers(): Promise<(Peer & { componentCategories: Terms })[]> {
+  return getAll("GetPeers", `slug title componentCategories { nodes { name slug } } ${MEASURE_FIELDS}`);
+}
 
-  const selectedModel = component.componentGeneral?.model3dGlb?.node;
-  const models: ComponentModel[] = selectedModel
-    ? [{
-        id: selectedModel.databaseId,
-        slug: selectedModel.slug,
-        title: selectedModel.title || selectedModel.slug,
-        sourceUrl: selectedModel.mediaItemUrl,
-        mimeType: selectedModel.mimeType,
-      }]
-    : [];
-
-  return { ...component, models };
+/** WPGraphQL returns 100 entries at most per request. */
+async function getAll<Entry>(name: string, fields: string): Promise<Entry[]> {
+  const entries: Entry[] = [];
+  let after: string | null = null;
+  do {
+    const data = await fetchAPI(
+      `query ${name}($after: String) {
+        components(first: 100, after: $after) {
+          pageInfo { hasNextPage endCursor }
+          nodes { ${fields} }
+        }
+      }`,
+      { variables: { after } },
+    );
+    entries.push(...(data?.components?.nodes ?? []));
+    const page: { hasNextPage: boolean; endCursor: string } | undefined = data?.components?.pageInfo;
+    after = page?.hasNextPage ? page.endCursor : null;
+  } while (after);
+  return entries;
 }
 
 export type BuildComponent = {
@@ -180,48 +214,29 @@ export type BuildComponent = {
   } | null;
 };
 
+/** Every part with what the configurator needs. */
 export async function getBuildComponents(): Promise<BuildComponent[]> {
-  const components: BuildComponent[] = [];
-  let after: string | null = null;
-
-  // WPGraphQL returns 100 entries at most per request.
-  do {
-    const data = await fetchAPI(
-      `
-        query GetBuildComponents($after: String) {
-          components(first: 100, after: $after) {
-            pageInfo { hasNextPage endCursor }
-            nodes {
-              slug
-              title
-              componentCategories { nodes { name slug } }
-              componentGeneral {
-                commercialName
-                generation
-                msrp
-                currentPrice
-                currency
-                model3dGlb { node { mediaItemUrl } }
-              }
-              componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuMemorySpeedTwoPerChannelMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
-              componentMotherboard { motherboardSocket motherboardSocketCount motherboardFormFactor motherboardMemoryType
-                motherboardDimmCount motherboardMemoryMaxGb motherboardEccUnbuffered motherboardEccRegistered motherboardPcieX16Count
-              }
-              componentGpu { gpuCoolingType gpuSlotWidth gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs gpuArchitecture gpuCodename vramType shaderUnits gpuBoostFrequencyMhz }
-              componentRam { ramMemoryType ramFormFactor ramModuleCapacityGb ramSpeedMts ramCasLatency ramXmp ramExpo }
-              componentCase { caseType caseHeightMm caseMotherboardFormFactors caseMaxGpuLengthMm caseMaxGpuSlots casePsuFormFactors casePsuCount caseMaxPsuLengthMm }
-              componentPcieSwitch { pcieSwitchPcieVersion pcieSwitchGpuPorts pcieSwitchMotherboardFormFactors pcieSwitchPowerW }
-              componentPsu { psuFormFactor psuPowerW psuLengthMm psuEfficiency }
-            }
-          }
-        }
-      `,
-      { variables: { after } },
-    );
-    components.push(...(data?.components?.nodes ?? []));
-    const page: { hasNextPage: boolean; endCursor: string } | undefined = data?.components?.pageInfo;
-    after = page?.hasNextPage ? page.endCursor : null;
-  } while (after);
-
-  return components;
+  // `add-pc-parts` finds this query by its name, to add drafts.
+  return getAll("GetBuildComponents", `
+    slug
+    title
+    componentCategories { nodes { name slug } }
+    componentGeneral {
+      commercialName
+      generation
+      msrp
+      currentPrice
+      currency
+      model3dGlb { node { mediaItemUrl } }
+    }
+    componentCpu { cpuSocket cpuMemoryTypes cpuMemorySpeedMts cpuMemorySpeedTwoPerChannelMts cpuTdpW cpuMemoryBandwidthGbs cpuMemoryChannels }
+    componentMotherboard { motherboardSocket motherboardSocketCount motherboardFormFactor motherboardMemoryType
+      motherboardDimmCount motherboardMemoryMaxGb motherboardEccUnbuffered motherboardEccRegistered motherboardPcieX16Count
+    }
+    componentGpu { gpuCoolingType gpuSlotWidth gpuPowerW gpuLengthMm recommendedPsuW vramCapacityGb memoryBandwidthGbs gpuArchitecture gpuCodename vramType shaderUnits gpuBoostFrequencyMhz }
+    componentRam { ramMemoryType ramFormFactor ramModuleCapacityGb ramSpeedMts ramCasLatency ramXmp ramExpo }
+    componentCase { caseType caseHeightMm caseMotherboardFormFactors caseMaxGpuLengthMm caseMaxGpuSlots casePsuFormFactors casePsuCount caseMaxPsuLengthMm }
+    componentPcieSwitch { pcieSwitchPcieVersion pcieSwitchGpuPorts pcieSwitchMotherboardFormFactors pcieSwitchPowerW }
+    componentPsu { psuFormFactor psuPowerW psuLengthMm psuEfficiency }
+  `);
 }

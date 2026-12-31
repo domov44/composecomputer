@@ -215,6 +215,18 @@ export function draft(steps: Step[], selection: Selection, fits: (selection: Sel
   return plan;
 }
 
+/** A whole PC with a given part, or null when no case and motherboard of the site take it. */
+export function around(steps: Step[], id: string, slug: string, fits: (selection: Selection, id: string) => boolean): Selection | null {
+  const slugs = (step: string) => (step === id ? [slug] : steps.find((item) => item.id === step)?.parts.map((part) => part.slug) ?? []);
+  for (const enclosure of slugs("case")) for (const motherboard of slugs("motherboard")) {
+    const picked = settle(steps, { case: enclosure, motherboard, [id]: slug });
+    if (!picked[id] || Object.keys(picked).some((step) => !fits(picked, step))) continue;
+    const plan = draft(steps, picked, fits);
+    if (openSteps(steps, plan).every((step) => step.optional || plan[step.id])) return plan;
+  }
+  return null;
+}
+
 /** Two memory sticks, for dual channel. */
 export const DEFAULT_COUNTS: Counts = { cpu: 1, ram: 2, gpu: 1, psu: 1 };
 /* Names in a shared link. */

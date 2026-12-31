@@ -1,4 +1,5 @@
-import { Bodoni_Moda, Sofia_Sans } from "next/font/google";
+import { Archivo, Sofia_Sans } from "next/font/google";
 
-export const bodoni = Bodoni_Moda({ subsets: ["latin"], style: "italic", axes: ["opsz"], variable: "--font-bodoni" });
+/** Titles, in the wide cut of the font. */
+export const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-title" });
 export const sofia = Sofia_Sans({ subsets: ["latin"], variable: "--font-sofia" });

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { bodoni, sofia } from "@/lib/fonts";
+import { archivo, sofia } from "@/lib/fonts";
 import Lighthouse from "../lighthouse/Lighthouse";
 import styles from "./HeroModel.module.css";
 
@@ -37,7 +37,7 @@ export default function HeroModel({
   );
 
   return (
-    <section className={`${styles.root} ${bodoni.variable} ${sofia.variable}`}>
+    <section className={`${styles.root} ${archivo.variable} ${sofia.variable}`}>
       {sourceUrl
         ? <Lighthouse key={sourceUrl} sourceUrl={sourceUrl} label={modelAlt || headline}>{copy}</Lighthouse>
         : <div className={styles.hero}><div className={styles.copy}>{copy}</div></div>}
