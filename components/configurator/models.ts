@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 /** A part as a line drawing. The faces hide the lines behind them. */
 export type Drawing = { faces: T.BufferGeometry; edges: T.BufferGeometry };
-export type Model = { scene: T.Group; box: T.Box3; drawing: Drawing | null };
+export type Model = { scene: T.Group; box: T.Box3; drawing: Drawing | null; /** Turn around their Z axis. */ fans?: T.Object3D[] };
 
 /** Edges flatter than this are not drawn, in degrees. */
 const CREASE = 28;

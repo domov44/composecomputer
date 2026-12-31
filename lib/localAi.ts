@@ -322,6 +322,9 @@ export const suggest = (models: Model[], hardware: Hardware) =>
     return fits(result) && result.tokensPerSecond >= COMFORTABLE;
   }) ?? models[0];
 
+/** Dollars per kWh, until the visitor gives their own price. */
+export const KWH_PRICE = 0.18;
+
 /** Electricity for a million generated tokens, in the currency of `pricePerKwh`. */
 export const costPerMillion = ({ watts, tokensPerSecond }: Estimate, pricePerKwh: number) =>
   ((watts / 1000) * pricePerKwh * 1e6) / (tokensPerSecond * 3600);

@@ -338,6 +338,353 @@
                 }
               }
             ]
+          },
+          "layout_6b3c41d0a100": {
+            "display": "block",
+            "key": "layout_6b3c41d0a100",
+            "label": "Cartes sous l'eau",
+            "max": "1",
+            "min": "",
+            "name": "card_depths",
+            "sub_fields": [
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "How deep can your card go?",
+                "graphql_description": "",
+                "graphql_field_name": "title",
+                "graphql_non_null": 0,
+                "instructions": "",
+                "key": "field_6b3c41d0a101",
+                "label": "Titre",
+                "maxlength": "",
+                "name": "title",
+                "placeholder": "",
+                "prepend": "",
+                "required": 1,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "An AI model has to fit in the memory of the card. One fish is 1 GB. Pick a card and see how far down its light reaches.",
+                "graphql_description": "",
+                "graphql_field_name": "text",
+                "graphql_non_null": 0,
+                "instructions": "En anglais. Rappelle qu'un poisson vaut 1 Go.",
+                "key": "field_6b3c41d0a102",
+                "label": "Texte",
+                "maxlength": "",
+                "name": "text",
+                "new_lines": "",
+                "placeholder": "",
+                "required": 0,
+                "rows": 3,
+                "show_in_graphql": 1,
+                "type": "textarea",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "allow_in_bindings": 0,
+                "aria-label": "",
+                "bidirectional": 0,
+                "bidirectional_target": [],
+                "conditional_logic": 0,
+                "elements": "",
+                "filters": [
+                  "search"
+                ],
+                "graphql_connection_type": "one_to_many",
+                "graphql_description": "",
+                "graphql_field_name": "cards",
+                "graphql_non_null": 0,
+                "instructions": "Six cartes environ, sans ordre : le site les place à la profondeur de leur mémoire. Garde au moins 8 Go d'écart entre deux cartes, sinon elles se chevauchent sur téléphone.",
+                "key": "field_6b3c41d0a103",
+                "label": "Cartes graphiques",
+                "max": 9,
+                "min": 1,
+                "name": "cards",
+                "post_status": [
+                  "publish"
+                ],
+                "post_type": [
+                  "component"
+                ],
+                "required": 1,
+                "return_format": "id",
+                "show_in_graphql": 1,
+                "taxonomy": [
+                  "component_category:gpu"
+                ],
+                "type": "relationship",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "allow_in_bindings": 0,
+                "aria-label": "",
+                "bidirectional": 0,
+                "bidirectional_target": [],
+                "conditional_logic": 0,
+                "elements": "",
+                "filters": [
+                  "search"
+                ],
+                "graphql_connection_type": "one_to_many",
+                "graphql_description": "",
+                "graphql_field_name": "firstCard",
+                "graphql_non_null": 0,
+                "instructions": "Une des cartes choisies au-dessus. Vide : la première.",
+                "key": "field_6b3c41d0a104",
+                "label": "Carte allumée au départ",
+                "max": 1,
+                "min": "",
+                "name": "first_card",
+                "post_status": [
+                  "publish"
+                ],
+                "post_type": [
+                  "component"
+                ],
+                "required": 0,
+                "return_format": "id",
+                "show_in_graphql": 1,
+                "taxonomy": [
+                  "component_category:gpu"
+                ],
+                "type": "relationship",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "allow_in_bindings": 0,
+                "aria-label": "",
+                "bidirectional": 0,
+                "bidirectional_target": [],
+                "conditional_logic": 0,
+                "elements": "",
+                "filters": [
+                  "search"
+                ],
+                "graphql_connection_type": "one_to_many",
+                "graphql_description": "",
+                "graphql_field_name": "models",
+                "graphql_non_null": 0,
+                "instructions": "Sept modèles environ, de tailles variées. Un modèle trop gros pour toutes les cartes choisies n'est pas affiché.",
+                "key": "field_6b3c41d0a105",
+                "label": "Modèles d'IA",
+                "max": 10,
+                "min": 1,
+                "name": "models",
+                "post_status": [
+                  "publish"
+                ],
+                "post_type": [
+                  "ai_model"
+                ],
+                "required": 1,
+                "return_format": "id",
+                "show_in_graphql": 1,
+                "taxonomy": "",
+                "type": "relationship",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "Speeds are estimates in Q4 with an 8K context, for a model that fits whole in one card.",
+                "graphql_description": "",
+                "graphql_field_name": "note",
+                "graphql_non_null": 0,
+                "instructions": "Petit texte en bas de la section, en anglais.",
+                "key": "field_6b3c41d0a106",
+                "label": "Note",
+                "maxlength": "",
+                "name": "note",
+                "placeholder": "",
+                "prepend": "",
+                "required": 0,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              }
+            ]
+          },
+          "layout_6b3c41d0b200": {
+            "display": "block",
+            "key": "layout_6b3c41d0b200",
+            "label": "PC au fond de l'eau",
+            "max": "1",
+            "min": "",
+            "name": "deep_build",
+            "sub_fields": [
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "A million tokens for {cost}",
+                "graphql_description": "",
+                "graphql_field_name": "title",
+                "graphql_non_null": 0,
+                "instructions": "En anglais. Le site remplace ces codes par ses calculs. {cost} : coût d'un million de tokens, {model} : modèle d'IA, {speed} : tokens par seconde, {price} : prix du PC, {kwh} : prix du kWh.",
+                "key": "field_6b3c41d0b201",
+                "label": "Titre",
+                "maxlength": "",
+                "name": "title",
+                "placeholder": "",
+                "prepend": "",
+                "required": 1,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "That is the electricity this PC uses to write them with {model}, at about {speed} tokens per second. The PC itself costs {price}.",
+                "graphql_description": "",
+                "graphql_field_name": "text",
+                "graphql_non_null": 0,
+                "instructions": "En anglais, avec les mêmes codes que le titre.",
+                "key": "field_6b3c41d0b202",
+                "label": "Texte",
+                "maxlength": "",
+                "name": "text",
+                "new_lines": "",
+                "placeholder": "",
+                "required": 0,
+                "rows": 3,
+                "show_in_graphql": 1,
+                "type": "textarea",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "",
+                "graphql_description": "",
+                "graphql_field_name": "buildLink",
+                "graphql_non_null": 0,
+                "instructions": "Compose un PC entier sur /build, clique sur « Copy link », puis colle le lien ici. S'il manque une pièce, la section ne s'affiche pas.",
+                "key": "field_6b3c41d0b203",
+                "label": "Lien du PC",
+                "maxlength": "",
+                "name": "build_link",
+                "placeholder": "https://…/build?config=…",
+                "prepend": "",
+                "required": 1,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "Start from this PC",
+                "graphql_description": "",
+                "graphql_field_name": "buttonLabel",
+                "graphql_non_null": 0,
+                "instructions": "Ce bouton ouvre le PC dans le configurateur.",
+                "key": "field_6b3c41d0b204",
+                "label": "Texte du bouton principal",
+                "maxlength": "",
+                "name": "button_label",
+                "placeholder": "",
+                "prepend": "",
+                "required": 0,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "aria-label": "",
+                "conditional_logic": 0,
+                "graphql_description": "",
+                "graphql_field_name": "secondaryLink",
+                "graphql_non_null": 0,
+                "instructions": "",
+                "key": "field_6b3c41d0b205",
+                "label": "Bouton secondaire",
+                "name": "secondary_link",
+                "required": 0,
+                "return_format": "array",
+                "show_in_graphql": 1,
+                "type": "link",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "Estimate at {kwh} per kWh, with the model in Q4 and an 8K context.",
+                "graphql_description": "",
+                "graphql_field_name": "note",
+                "graphql_non_null": 0,
+                "instructions": "Petit texte sous les boutons, avec les mêmes codes que le titre.",
+                "key": "field_6b3c41d0b206",
+                "label": "Note",
+                "maxlength": "",
+                "name": "note",
+                "placeholder": "",
+                "prepend": "",
+                "required": 0,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              }
+            ]
           }
         },
         "max": "",

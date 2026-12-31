@@ -1,0 +1,464 @@
+.root {
+  --surface: #326a7f;
+  /* the scene is drawn on 1440 pixels */
+  --u: calc(min(100vw, 1920px) / 1440);
+  position: relative;
+  padding-bottom: 120px;
+  color: #fff;
+  background: linear-gradient(var(--surface), #1b5069 45%, #184c66);
+  font: 18px/1.4 var(--font-sofia), system-ui, sans-serif;
+}
+
+/* the water of the hero gets deeper before it ends */
+.root::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: min(170px, 20svh);
+  background: linear-gradient(rgba(50, 106, 127, 0), var(--surface));
+  pointer-events: none;
+}
+
+.root :is(h2, h3, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.root h3 {
+  font: 700 clamp(21px, calc(27 * var(--u)), 34px) / 1.1 var(--font-title), system-ui, sans-serif;
+  font-stretch: 114%;
+  letter-spacing: -0.03em;
+}
+
+.scene {
+  position: relative;
+  height: calc(1130 * var(--u));
+  overflow: clip;
+}
+
+.copy {
+  position: absolute;
+  top: calc(84 * var(--u));
+  right: clamp(20px, 6vw, 120px);
+  left: 51.5%;
+  font-size: clamp(17px, calc(20 * var(--u)), 24px);
+}
+
+.copy h2 {
+  margin-bottom: 18px;
+  font: 700 clamp(38px, 5.2vw, 84px) / 0.98 var(--font-title), system-ui, sans-serif;
+  font-stretch: 114%;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.copy p {
+  max-width: 25em;
+}
+
+/* ---- the two rocks ---- */
+
+.home,
+.cloud {
+  position: absolute;
+  aspect-ratio: 7 / 9;
+}
+
+.home {
+  top: 0;
+  left: calc(36 * var(--u));
+  width: calc(680 * var(--u));
+}
+
+.cloud {
+  top: calc(474 * var(--u));
+  right: 0;
+  width: calc(500 * var(--u));
+}
+
+.rocks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* it still shines, but far away */
+.city {
+  transition: filter 1.2s;
+}
+
+[data-cut] .city {
+  filter: brightness(0.62);
+}
+
+/* the light of the city, above its roofs */
+.haze {
+  position: absolute;
+  inset: 0 -12% 26%;
+  background: radial-gradient(closest-side, rgba(140, 214, 255, 0.42), rgba(140, 214, 255, 0));
+}
+
+.window {
+  fill: #c4ebff;
+}
+
+.window[data-blinks] {
+  animation: blink 9s steps(1) infinite;
+}
+
+@keyframes blink {
+  0% { opacity: 1; }
+  60% { opacity: 0.1; }
+}
+
+.mast {
+  stroke: #2c5a75;
+  stroke-width: 4;
+}
+
+/* ---- the two lights on the first rock ---- */
+
+.card {
+  position: absolute;
+  bottom: calc(100% - 100% * 578 / 900);
+  left: 8%;
+  width: 62%;
+  height: 27.5%;
+}
+
+.lantern {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - 100% * 578 / 900 + var(--tall, 24%) - 6px);
+  left: 39%;
+  width: 8.4%;
+  transform: translateX(-50%);
+}
+
+.lampLight {
+  position: absolute;
+  top: 35%;
+  left: 82%;
+}
+
+.bulb {
+  fill: #e3f6ff;
+}
+
+.cone {
+  fill: rgba(190, 232, 255, 0.24);
+}
+
+[data-cut] .bulb {
+  fill: #29424f;
+}
+
+[data-cut] :is(.cone, .bulb) {
+  animation: fail 0.7s steps(1);
+}
+
+[data-cut] .cone {
+  opacity: 0;
+}
+
+/* it flickers before it goes out */
+@keyframes fail {
+  0% { opacity: 0.2; }
+  20% { opacity: 1; }
+  45% { opacity: 0.1; }
+  65% { opacity: 0.8; }
+}
+
+.night {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(3, 17, 29, 0), rgba(3, 17, 29, 0.72) 22% 78%, rgba(3, 17, 29, 0));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s;
+}
+
+[data-cut] .night {
+  opacity: 1;
+}
+
+.sea {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.water {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100svh;
+  pointer-events: none;
+}
+
+.caption {
+  position: absolute;
+  top: 66%;
+  left: 18%;
+  width: 58%;
+}
+
+.caption p {
+  margin-top: 8px;
+  text-wrap: balance;
+  font-size: clamp(16px, calc(19 * var(--u)), 23px);
+}
+
+.cloud .caption {
+  top: 65.5%;
+  left: 22%;
+  width: 60%;
+}
+
+.cloud .caption p {
+  font-size: clamp(15px, calc(17 * var(--u)), 21px);
+}
+
+/* ---- the cable ---- */
+
+.cable {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.cable[data-kind="narrow"] {
+  display: none;
+}
+
+.cable path {
+  fill: none;
+}
+
+.cable .crab path[fill] {
+  fill: revert-layer;
+}
+
+.wire {
+  stroke: #0c2331;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shine {
+  stroke: #4f7f92;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transform: translateY(-2.5px);
+}
+
+.half {
+  transition: transform 1.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+[data-cut] .half[data-side="left"] {
+  transform: rotate(28deg);
+}
+
+[data-cut] .half[data-side="right"] {
+  transform: rotate(-88deg);
+}
+
+.pulses {
+  filter: drop-shadow(0 0 7px rgba(255, 240, 190, 0.9));
+  transition: opacity 0.15s;
+}
+
+[data-cut] .pulses {
+  opacity: 0;
+}
+
+.spark path {
+  stroke: #fff3c4;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.spark {
+  opacity: 0;
+}
+
+[data-cut] .spark {
+  animation: spark 0.5s ease-out;
+}
+
+@keyframes spark {
+  from { opacity: 1; transform: scale(0.4); }
+  to { opacity: 0; transform: scale(2); }
+}
+
+.crab {
+  transition: transform 2.4s cubic-bezier(0.3, 0, 0.3, 1);
+}
+
+[data-cut] .crab {
+  transform: translateY(14px) rotate(-5deg);
+}
+
+.crab .legs {
+  fill: none;
+  stroke: #b8442a;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.claw {
+  transform-origin: 26px -14px;
+  animation: claw 2.6s ease-in-out infinite alternate;
+}
+
+[data-cut] .claw {
+  animation: cheer 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes claw {
+  from { transform: rotate(6deg); }
+  to { transform: rotate(-9deg); }
+}
+
+@keyframes cheer {
+  from { transform: rotate(-8deg); }
+  to { transform: rotate(-38deg); }
+}
+
+.link button {
+  position: absolute;
+  top: calc(850 * var(--u));
+  left: calc(790 * var(--u));
+  min-height: 50px;
+  padding: 0 24px;
+  color: #12222e;
+  background: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.link button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.root :focus-visible {
+  outline: 3px solid #4da3ff;
+  outline-offset: 3px;
+}
+
+/* ---- why ---- */
+
+.root .reasons {
+  position: relative;
+  /* above the darker water of the next section */
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px clamp(28px, 5vw, 80px);
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 10px clamp(20px, 8.3vw, 160px) 0;
+}
+
+.root .reasons p {
+  max-width: 21em;
+  margin-top: 8px;
+}
+
+@media (max-width: 760px) {
+  .root {
+    padding-bottom: 90px;
+  }
+
+  .scene {
+    display: grid;
+    grid-template-columns: 100%;
+    height: auto;
+    overflow: clip;
+  }
+
+  .copy {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+    padding: 44px 20px 26px;
+    font-size: 18px;
+  }
+
+  .home,
+  .cloud {
+    position: relative;
+    inset: auto;
+    width: 108vw;
+    margin-left: -4vw;
+  }
+
+  .home {
+    grid-area: 2 / 1;
+    margin-top: -26vw;
+  }
+
+  .link {
+    position: relative;
+    grid-area: 3 / 1;
+    z-index: 1;
+    height: 76vw;
+    margin-top: -8vw;
+  }
+
+  .cloud {
+    grid-area: 4 / 1;
+    margin-top: -14vw;
+    margin-bottom: 20px;
+  }
+
+  .caption,
+  .cloud .caption {
+    top: 66%;
+    left: 21%;
+    width: 60%;
+  }
+
+  [data-cut] .cable[data-kind="narrow"] .half[data-side="right"] {
+    transform: translateY(40px) rotate(-12deg);
+  }
+
+  .caption p,
+  .cloud .caption p {
+    font-size: 17px;
+  }
+
+  .cable[data-kind="wide"] {
+    display: none;
+  }
+
+  .cable[data-kind="narrow"] {
+    display: block;
+  }
+
+  .link button {
+    top: 46vw;
+    left: 52vw;
+  }
+
+  .root .reasons {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}

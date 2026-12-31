@@ -1,7 +1,10 @@
 
 import ComponentAdapter, { type ContentBlock } from '@/components/adapter/componentAdapter';
+import LocalAiIntro from '@/components/block/LocalAiIntro';
+import TokenSpeed from '@/components/block/TokenSpeed';
 import { getPage } from '@/lib/requests/web_page';
 import type { Metadata } from 'next';
+import { Fragment } from 'react';
 
 export async function generateMetadata(): Promise<Metadata> {
   const data = await getPage('home');
@@ -32,7 +35,14 @@ export default async function Page() {
 
   return (
     <main>
-      {contentPage.map((block, index) => <ComponentAdapter key={index} data={block} />)}
+      {contentPage.map((block, index) => (
+        <Fragment key={index}>
+          <ComponentAdapter data={block} />
+          {/* until they are blocks of their own in WordPress */}
+          {index === 0 && <LocalAiIntro />}
+          {index === 1 && <TokenSpeed />}
+        </Fragment>
+      ))}
     </main>
   );
 }

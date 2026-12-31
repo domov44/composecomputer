@@ -1,0 +1,332 @@
+.root {
+  color: #fff;
+  background: #051c2e;
+  font: 18px/1.4 var(--font-sofia), system-ui, sans-serif;
+}
+
+.currents {
+  --light: #ffdf9a;
+  --side: clamp(20px, 8.3vw, 160px);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: clamp(32px, 6vw, 110px);
+  padding: 50px var(--side) 80px;
+}
+
+.currents[data-slow] {
+  --light: #8fd0ea;
+}
+
+.currents :is(p, h2) {
+  margin: 0;
+}
+
+.copy,
+.answer {
+  position: relative;
+}
+
+.copy h2 {
+  margin-bottom: 20px;
+  font: 700 clamp(36px, 4.6vw, 74px) / 0.98 var(--font-title), system-ui, sans-serif;
+  font-stretch: 114%;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.copy p {
+  max-width: 25em;
+  font-size: 20px;
+}
+
+/* ---- the answer, at the real speed ---- */
+
+.speed {
+  font-size: clamp(18px, 1.6vw, 24px);
+}
+
+.speed b {
+  display: block;
+  color: var(--light);
+  font: 700 clamp(84px, 8.6vw, 150px) / 0.82 var(--font-title), system-ui, sans-serif;
+  font-stretch: 114%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.06em;
+  transition: color 0.5s;
+}
+
+.root .speed {
+  margin-bottom: 4px;
+}
+
+.speed b {
+  margin-bottom: 12px;
+}
+
+.reading {
+  color: var(--light);
+  transition: color 0.5s;
+}
+
+.root .question {
+  margin: 8px 0 8px;
+  font-weight: 600;
+}
+
+.paper {
+  position: relative;
+  max-width: 34em;
+}
+
+/* it keeps the room of the whole answer */
+.ghost {
+  opacity: 0;
+}
+
+.written {
+  position: absolute;
+  inset: 0;
+}
+
+.written::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin-left: 3px;
+  background: var(--light);
+  vertical-align: -0.12em;
+}
+
+/* ---- the two memories ---- */
+
+.stage {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 27vw, 460px);
+  align-items: center;
+  margin: 34px calc(-1 * var(--side)) 0 calc(-1 * var(--side));
+  padding: 56px clamp(20px, 3vw, 60px) 64px var(--side);
+}
+
+.water {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.water {
+  top: -120px;
+  height: calc(100% + 120px);
+}
+
+.memories,
+.trap {
+  position: relative;
+}
+
+.memory p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 18px;
+  margin-bottom: 12px;
+}
+
+.memory b,
+.memory strong {
+  font: 700 clamp(24px, 2.2vw, 36px) / 1.1 var(--font-title), system-ui, sans-serif;
+  font-stretch: 114%;
+  letter-spacing: -0.03em;
+}
+
+.memory strong {
+  color: #ffdf9a;
+}
+
+.memory[data-kind="ram"] strong {
+  color: #8fd0ea;
+}
+
+.memory + .memory {
+  margin-top: 24px;
+}
+
+.tunnel {
+  position: relative;
+  height: clamp(100px, 9.5vw, 150px);
+  margin-right: -34px;
+}
+
+.tunnel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.memory[data-kind="ram"] .tunnel {
+  height: 42px;
+}
+
+.memory em {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.memory span {
+  flex-basis: 100%;
+}
+
+.pot {
+  display: block;
+  width: 100%;
+  animation: bob 5.9s ease-in-out infinite alternate;
+}
+
+@keyframes bob {
+  from { translate: 0 -3px; }
+  to { translate: 0 3px; }
+}
+
+.result {
+  position: absolute;
+  /* in front of the light */
+  z-index: 1;
+  right: 15%;
+  bottom: 6.5%;
+  left: 4%;
+  text-align: center;
+}
+
+.gpu {
+  position: relative;
+  width: 76%;
+  margin: 34px auto 0;
+  animation: drift 4.7s ease-in-out infinite alternate, tilt 7.3s ease-in-out -2s infinite alternate;
+}
+
+@keyframes drift {
+  from { translate: -4px -14px; }
+  to { translate: 4px -3px; }
+}
+
+@keyframes tilt {
+  from { rotate: -1.8deg; }
+  to { rotate: 1.6deg; }
+}
+
+.gpu canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 0.58;
+}
+
+.lantern {
+  position: absolute;
+  bottom: calc(var(--tall, 78%) - 6px);
+  left: 50%;
+  width: 13%;
+  transform: translateX(-50%);
+}
+
+/* ---- the slider ---- */
+
+.slider {
+  display: block;
+  max-width: 760px;
+  margin-top: 26px;
+  font-weight: 600;
+}
+
+.slider input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(90deg, #8fd0ea var(--at), #ffdf9a var(--at)) center / 100% 8px no-repeat;
+  cursor: grab;
+}
+
+.slider input:active {
+  cursor: grabbing;
+}
+
+.slider input::-webkit-slider-thumb {
+  width: 30px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: #fff;
+}
+
+.slider input::-moz-range-thumb {
+  width: 30px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+}
+
+.slider input:focus-visible {
+  outline: 3px solid #4da3ff;
+  outline-offset: 3px;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+.ends i {
+  font-style: normal;
+}
+
+.note {
+  grid-column: 1 / -1;
+  max-width: 52em;
+  color: #a9c6cf;
+  font-size: 15px;
+}
+
+.root .note {
+  margin-top: 24px;
+}
+
+@media (max-width: 760px) {
+  .currents {
+    display: block;
+    padding: 40px 20px 60px;
+  }
+
+  .copy p {
+    font-size: 18px;
+  }
+
+  .answer {
+    margin-top: 28px;
+  }
+
+  .stage {
+    display: block;
+    margin: 40px -20px 0;
+    padding: 20px 20px 30px;
+  }
+
+  .tunnel {
+    height: 96px;
+    margin-right: -20px;
+  }
+
+  .trap {
+    max-width: 340px;
+    margin: 60px auto 0;
+  }
+}

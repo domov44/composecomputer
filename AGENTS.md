@@ -22,11 +22,12 @@ npm run build
 | `app/page.tsx` | Accueil : les blocs WordPress |
 | `app/build/page.tsx` | Page `/build` : le configurateur. Les anciens liens `/?config=…` y sont redirigés (`next.config.ts`) |
 | `app/components/` | Liste et fiche des composants |
-| `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
+| `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D, et avec `lit` les ventilateurs s'allument. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
 | `app/api/wordpress-media/` | Relais pour les GLB, limité aux fichiers envoyés sur notre WordPress |
 | `components/adapter/componentAdapter.tsx` | Associe chaque bloc WordPress à son composant React |
 | `components/block/` | Les blocs de page |
 | `components/lighthouse/` | Scène 3D du hero |
+| `components/depths/` | Suite de l'accueil, sous l'eau, où un poisson vaut toujours 1 Go. `LocalAiIntro` explique l'IA locale (la ville et son câble pour le cloud, la carte qui s'éclaire seule pour le local). `CardDepths` met chaque carte graphique dans un casier, à la profondeur de sa mémoire : sa lumière attire le banc du modèle (`shoals.ts`). `TokenSpeed` compare VRAM et RAM, avec une réponse écrite à la vraie vitesse (`flow.ts`). `DeepBuild` montre un PC complet et son coût. `water.ts` dessine la lumière dans l'eau, `Net.tsx` les casiers et les filets, `lib/depths.ts` donne la place de chacun. Les chiffres viennent des fiches. Les textes et les fiches choisies viennent de champs ACF, sauf pour `LocalAiIntro` et `TokenSpeed`, encore en dur (`CONTENT`) et ajoutés dans `app/page.tsx` en attendant leur bloc |
 | `components/configurator/Configurator.tsx` | Interface du configurateur : étapes, choix, prix |
 | `components/configurator/scene.ts` | Scène 3D du PC, chargée par `BuildStage.tsx` |
 | `components/configurator/LocalAi.tsx` | Résultats en IA locale et réglages, une fois le PC allumé. `ModelShelf.tsx` est l'étagère des modèles : un point par Go, en VRAM, en RAM ou en trop |
@@ -103,7 +104,7 @@ Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille 
 - **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`). `RACK_VIEWS` a deux séries de vues : `flat` pour un rack de moins de 2U, `tall` au-dessus. Le site choisit avec la hauteur de la fiche.
 - **Une règle de compatibilité** : ajoute une entrée dans `RULES`, et un test. Si une donnée manque, la règle renvoie `undefined`, pas une erreur.
 - **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`. Pour la fiche du composant, ajoute seulement une ligne dans `lib/specSheet.ts` : la requête en est tirée.
-- **Un bloc de page** : crée le composant, ajoute son fragment GraphQL et son cas dans `componentAdapter.tsx`.
+- **Un bloc de page** : crée le composant, ajoute sa mise en page dans `wordpress/acf/blocks.json`, son fragment GraphQL et son cas dans `componentAdapter.tsx`. Importe `blocks.json` dans WordPress avant de mettre le code en ligne : une requête qui nomme un bloc inconnu est refusée en entier, et la page ne s'affiche plus.
 
 ## Modèles 3D
 
