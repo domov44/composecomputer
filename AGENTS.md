@@ -22,7 +22,7 @@ npm run build
 | `app/page.tsx` | Accueil : les blocs WordPress |
 | `app/build/page.tsx` | Page `/build` : le configurateur. Les anciens liens `/?config=…` y sont redirigés (`next.config.ts`) |
 | `app/components/` | Liste et fiche des composants |
-| `components/part/` | Fiche d'un composant. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
+| `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
 | `app/api/wordpress-media/` | Relais pour les GLB, limité aux fichiers envoyés sur notre WordPress |
 | `components/adapter/componentAdapter.tsx` | Associe chaque bloc WordPress à son composant React |
 | `components/block/` | Les blocs de page |

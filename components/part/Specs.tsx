@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { SheetSection, Value } from "@/lib/specSheet";
+import { plain, type SheetSection, type Value } from "@/lib/specSheet";
 import styles from "./Part.module.css";
 
 /** Addresses in a note become links. */
@@ -26,7 +26,6 @@ function Show({ value }: { value: Value }) {
   );
 }
 
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const wordsOf = (value: Value) => (value.kind === "table" ? [value.head, ...value.rows].flat().join(" ") : value.text);
 const idOf = (title: string) => `fiche-${plain(title).replace(/[^a-z0-9]+/g, "-")}`;
 

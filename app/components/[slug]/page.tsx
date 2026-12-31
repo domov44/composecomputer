@@ -10,7 +10,7 @@ import { findIssues } from "@/lib/compatibility";
 import { around, DEFAULT_COUNTS, factsOf, quantities, toSteps, type Selection, type Step } from "@/lib/configurator";
 import { archivo, sofia } from "@/lib/fonts";
 import { getBuildComponents, getComponentBySlug, getPeers, type ComponentSheet } from "@/lib/requests/component";
-import { formatDate, leadOf, toDimensions, toMeasures, toSheet, type SheetSection } from "@/lib/specSheet";
+import { formatDate, formatPrice, KINDS, leadOf, toDimensions, toMeasures, toSheet, type SheetSection } from "@/lib/specSheet";
 
 type Props = PageProps<"/components/[slug]">;
 
@@ -21,17 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: leadOf(component?.componentGeneral?.shortDescription ?? "") || undefined,
   };
 }
-
-function formatPrice(amount: number, currency: string | undefined) {
-  // Sold with another part.
-  if (amount === 0) return "Inclus";
-  return new Intl.NumberFormat("fr-FR", { ...(currency && { style: "currency", currency }), trailingZeroDisplay: "stripIfInteger" }).format(amount);
-}
-
-/* the names in WordPress are short and in English */
-const KINDS: Record<string, string> = {
-  case: "Boîtier", motherboard: "Carte mère", cpu: "Processeur", ram: "Mémoire", "pcie-switch": "Switch PCIe", gpu: "Carte graphique", psu: "Alimentation",
-};
 
 /** A link to a whole PC with this part, without a warning if there is one. */
 function linkToBuild(steps: Step[], id: string, slug: string) {
@@ -67,7 +56,7 @@ export default async function ComponentPage({ params }: Props) {
   const { title, componentGeneral: general } = component;
   const category = component.componentCategories?.nodes[0];
   const step = category?.slug ?? "";
-  const kind = category && (KINDS[step] ?? category.name);
+  const kind = category && (KINDS[step]?.[0] ?? category.name);
   const brand = component.componentBrands?.nodes.map(({ name }) => name).join(", ");
   const model = general?.model3dGlb?.node?.mediaItemUrl;
   const currency = general?.currency?.[0];

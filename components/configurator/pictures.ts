@@ -26,6 +26,8 @@ const RADIANS = Math.PI / 180;
 const LENS = 14;
 /** How far out of sight the parts of a shelf are loaded, on each side: half of what it shows. */
 const AHEAD = "0px 50%";
+/** The same for a page of parts, which scrolls down. */
+const BELOW = "50% 0px";
 
 type Picture = {
   canvas: HTMLCanvasElement;
@@ -47,13 +49,15 @@ type Picture = {
  * Draws the parts in the page: each `<canvas data-model="…glb" data-step="gpu">` gets a picture of its part, or its
  * line drawing with `data-look="sketch"`. They share the renderer of the scene, which must draw itself again after.
  */
-export function createPictures({ root, renderer, scene, library, signal, wake }: {
+export function createPictures({ root, renderer, scene, library, signal, wake, page = false }: {
   root: HTMLElement;
   renderer: T.WebGLRenderer;
   scene: T.Scene;
   library: Library;
   signal: AbortSignal;
   wake: () => void;
+  /** The parts are spread over a long page: a part out of sight keeps its picture, but its model is released. */
+  page?: boolean;
 }) {
   const pictures = new Map<HTMLCanvasElement, Picture>();
   /* under the floor, out of the shadows and of the lamp */
@@ -141,6 +145,16 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
   const waiting = new Set<HTMLCanvasElement>();
   let shelf: Element | null = null, watcher: IntersectionObserver | null = null;
 
+  const passing = page ? new IntersectionObserver((entries) => {
+    let order = 0;
+    for (const { isIntersecting, target } of entries) {
+      const canvas = target as HTMLCanvasElement, picture = pictures.get(canvas);
+      if (isIntersecting && !picture) void add(canvas, order++ * 0.04);
+      else if (!isIntersecting && picture) drop(picture);
+    }
+  }, { rootMargin: BELOW }) : null;
+  const seen = new Set<HTMLCanvasElement>();
+
   function watch(canvas: HTMLCanvasElement, row: Element) {
     if (row !== shelf) {
       watcher?.disconnect();
@@ -181,7 +195,7 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
   }
   root.addEventListener("pointermove", follow, { signal });
   root.addEventListener("pointerleave", follow, { signal });
-  signal.addEventListener("abort", () => { changes.disconnect(); watcher?.disconnect(); for (const picture of [...pictures.values()]) drop(picture); }, { once: true });
+  signal.addEventListener("abort", () => { changes.disconnect(); watcher?.disconnect(); passing?.disconnect(); for (const picture of [...pictures.values()]) drop(picture); }, { once: true });
 
   /** Match the canvases of the page. */
   function sync() {
@@ -191,6 +205,11 @@ export function createPictures({ root, renderer, scene, library, signal, wake }:
       if (!found.has(picture.canvas) || model !== picture.src || look !== picture.look) drop(picture);
     }
     for (const canvas of waiting) if (!found.has(canvas)) forget(canvas);
+    if (passing) {
+      for (const canvas of seen) if (!found.has(canvas)) { passing.unobserve(canvas); seen.delete(canvas); }
+      for (const canvas of found) if (!seen.has(canvas)) { passing.observe(canvas); seen.add(canvas); }
+      return;
+    }
     for (const canvas of found) {
       if (pictures.has(canvas)) continue;
       const row = canvas.closest("[data-part]")?.parentElement;

@@ -8,6 +8,12 @@ type Field = readonly [name: string, label: string, more?: string | readonly Fie
 type Section = { title: string; fields: readonly Field[] };
 type Sheet = Record<string, unknown>;
 
+/** The categories in French, for one part and for several: the names in WordPress are short and in English. */
+export const KINDS: Record<string, [one: string, several: string]> = {
+  case: ["Boîtier", "Boîtiers"], motherboard: ["Carte mère", "Cartes mères"], cpu: ["Processeur", "Processeurs"], ram: ["Mémoire", "Mémoire"],
+  "pcie-switch": ["Switch PCIe", "Switchs PCIe"], gpu: ["Carte graphique", "Cartes graphiques"], psu: ["Alimentation", "Alimentations"],
+};
+
 const SOURCES = "Notes et sources";
 const AI = "Intelligence artificielle";
 
@@ -364,6 +370,15 @@ const day = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC
 export function formatDate(value: unknown) {
   const date = typeof value === "string" ? new Date(value) : null;
   return date && !Number.isNaN(date.valueOf()) ? day.format(date) : null;
+}
+
+/** For a search: without accents or capitals. */
+export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** 0 when the part is sold with another one. */
+export function formatPrice(amount: number, currency: string | undefined) {
+  if (amount === 0) return "Inclus";
+  return new Intl.NumberFormat("fr-FR", { ...(currency && { style: "currency", currency }), trailingZeroDisplay: "stripIfInteger" }).format(amount);
 }
 
 /** With a space that never breaks before the unit. */
