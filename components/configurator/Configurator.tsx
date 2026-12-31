@@ -6,7 +6,7 @@ import {
   countOf, DEFAULT_COUNTS, factsOf, formatPrice, openSteps, partOf, quantities, settle, totals, writeCounts,
   type Counts, type Part, type Selection, type Step,
 } from "@/lib/configurator";
-import { bodoni, sofia } from "@/lib/fonts";
+import { archivo, sofia } from "@/lib/fonts";
 import type { Model } from "@/lib/localAi";
 import { compare, matches, NO_FILTERS, worthFiltering } from "@/lib/shelf";
 import BuildStage from "./BuildStage";
@@ -182,7 +182,7 @@ export default function Configurator({ steps, models, initial, initialCounts }: 
   const size = step.id === "ram" ? part?.stick.capacity : part?.vram?.capacity;
 
   return (
-    <section id="build" ref={root} className={`${styles.root} ${bodoni.variable} ${sofia.variable}`} data-night={done || undefined} aria-labelledby="build-title"
+    <section id="build" ref={root} className={`${styles.root} ${archivo.variable} ${sofia.variable}`} data-night={done || undefined} aria-labelledby="build-title"
       style={{ "--count": open.length + 1 } as CSSProperties}>
       <BuildStage build={build} root={root} onPick={reach} onCarry={setTried}
         onDrop={(slug) => {

@@ -424,13 +424,13 @@
 
 .root .intro h2 {
   margin-bottom: 14px;
-  font-size: clamp(48px, 4.75vw, 80px);
+  font-size: clamp(38px, 3.7vw, 64px);
 }
 
 .root :is(h2, h3) {
-  font-family: var(--font-bodoni), serif;
-  font-style: italic;
-  font-weight: 400;
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-stretch: 114%;
+  font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 0.98;
 }
@@ -535,7 +535,7 @@
 
 .root .heading h3 {
   margin-bottom: 10px;
-  font-size: clamp(32px, 2.8vw, 46px);
+  font-size: clamp(25px, 2.3vw, 38px);
 }
 
 /* these words stay on one line */
@@ -1057,7 +1057,7 @@
 }
 
 .root .panel h3 {
-  font-size: 38px;
+  font-size: 33px;
 }
 
 .cards {
@@ -1354,7 +1354,7 @@
   }
 
   .root .intro h2 {
-    font-size: 40px;
+    font-size: 34px;
   }
 
   .intro p {
@@ -1400,7 +1400,7 @@
 
   .root .heading h3 {
     margin: 0;
-    font-size: 29px;
+    font-size: 25px;
   }
 
   .shelf[data-filtered] {
@@ -1533,7 +1533,7 @@
   }
 
   .root .heading h3 {
-    font-size: 25px;
+    font-size: 21px;
   }
 
   .note > .issues {
