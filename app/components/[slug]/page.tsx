@@ -126,11 +126,11 @@ export default async function ComponentPage({ params }: Props) {
               <div className={styles.seat} data-seat />
               <div className={styles.words}>
                 <h2>{measures.some(({ scale }) => scale) ? "Against the others" : "In numbers"}</h2>
-                {measures.map(({ label, text, rank, scale }) => (
+                {measures.map(({ label, text, rank, note, scale }) => (
                   <div key={label} className={styles.measure}>
                     <h3>{label}</h3>
                     <strong>{text}</strong>
-                    {rank && <small>{rank}</small>}
+                    {(rank || note) && <small>{[rank, note].filter(Boolean).join(". ")}</small>}
                     {scale && <Scale slug={slug} label={label} scale={scale} />}
                   </div>
                 ))}

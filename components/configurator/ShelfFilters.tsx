@@ -1,5 +1,6 @@
-import type { Part } from "@/lib/configurator";
-import { makersIn, matches, VRAM_STEPS, type Filters, type Sort } from "@/lib/shelf";
+import FilterSelects, { ClearFilters } from "@/components/part/FilterSelects";
+import type { Part, Step } from "@/lib/configurator";
+import { isFiltered, makersIn, matches, VRAM_STEPS, type Chosen, type Filters, type Sort } from "@/lib/shelf";
 import styles from "./Configurator.module.css";
 
 const SORTS: { value: Sort; label: string; name: string }[] = [
@@ -29,9 +30,16 @@ function Choices<T>({ label, shown, list, value, onChange }: {
   );
 }
 
-/** Narrows down and orders a shelf with many parts. */
-export default function ShelfFilters({ parts, filters, onChange }: {
+function Search({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder="Search" aria-label="Search for a part" />;
+}
+
+/** Narrows down and orders the many graphics cards. */
+export default function ShelfFilters({ parts, query, onSearch, onClear, filters, onChange }: {
   parts: Part[];
+  query: string;
+  onSearch: (query: string) => void;
+  onClear: () => void;
   filters: Filters;
   onChange: (filters: Filters) => void;
 }) {
@@ -41,6 +49,7 @@ export default function ShelfFilters({ parts, filters, onChange }: {
 
   return (
     <div className={styles.filters}>
+      <Search value={query} onChange={onSearch} />
       {makers.length > 1 && (
         <Choices label="Chip" value={filters.maker} onChange={(maker) => onChange({ ...filters, maker })} list={[
           { value: null, label: "All", count: parts.filter((part) => matches(part, { ...filters, maker: null })).length },
@@ -55,6 +64,35 @@ export default function ShelfFilters({ parts, filters, onChange }: {
       )}
       <Choices label="Sort" shown value={filters.sort} onChange={(sort) => onChange({ ...filters, sort })}
         list={SORTS.filter(({ value }) => memory || value !== "vram")} />
+      {(query || filters.maker || filters.vram > 0) && <ClearFilters className={styles.clear} onClear={onClear} />}
+    </div>
+  );
+}
+
+/** Without `sort`, the parts stay in the order of the site. */
+export type StepChoice = { chosen: Chosen; sort: Sort | null };
+export const NO_CHOICE: StepChoice = { chosen: {}, sort: null };
+
+/** Narrows down and orders the parts of any other step. */
+export function StepFilters({ step, query, onSearch, onClear, choice, onChange }: {
+  step: Step;
+  query: string;
+  onSearch: (query: string) => void;
+  onClear: () => void;
+  choice: StepChoice;
+  onChange: (choice: StepChoice) => void;
+}) {
+  return (
+    <div className={styles.filters}>
+      <Search value={query} onChange={onSearch} />
+      <FilterSelects kind={step.id} parts={step.parts} chosen={choice.chosen} onChange={(chosen) => onChange({ ...choice, chosen })} />
+      <select value={choice.sort ?? ""} onChange={(event) => onChange({ ...choice, sort: (event.target.value || null) as Sort | null })}
+        aria-label="Sort" data-set={choice.sort ? true : undefined}>
+        <option value="">Newest</option>
+        <option value="cheapest">Lowest price</option>
+        <option value="dearest">Highest price</option>
+      </select>
+      {(query || isFiltered(choice.chosen)) && <ClearFilters className={styles.clear} onClear={onClear} />}
     </div>
   );
 }

@@ -18,7 +18,7 @@ export type Option = {
 /** What stands on a shelf, with arrows when it is too long. It opens on the chosen one. */
 export function Row({ order = null, still, children, ...rest }: ComponentProps<"div"> & {
   /** When it changes, the shelf goes back to its start. */
-  order?: object | null;
+  order?: string | null;
   /** Stay at the start when the chosen one is already in sight. */
   still?: boolean;
 }) {
@@ -80,7 +80,7 @@ export default function Shelf({ step, title, hint, heading, options, filters, or
   options: Option[];
   filters: ReactNode;
   /** Changes with the filters: the shelf goes back to its start. */
-  order: object | null;
+  order: string | null;
   /** Show a part in its place, before choosing it. */
   onTry: (slug: string | null) => void;
   /** `pointed` with the mouse or a finger: the arrow keys choose every part they go through. */
@@ -130,6 +130,7 @@ export default function Shelf({ step, title, hint, heading, options, filters, or
             </span>
           </label>
         ))}
+        {options.length === 0 && <p className={styles.nothing} role="status">No parts found</p>}
       </Row>
     </div>
   );

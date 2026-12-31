@@ -690,6 +690,75 @@
   cursor: default;
 }
 
+.filters select {
+  flex: none;
+  field-sizing: content;
+  height: 36px;
+  padding: 0 8px;
+  border: 1.5px solid #b6bcc0;
+  color: var(--ink);
+  background: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.filters input {
+  flex: 0 1 180px;
+  min-width: 116px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid #b6bcc0;
+  color: var(--ink);
+  background: #fff;
+  font-size: 15px;
+}
+
+/* always in sight, even when the filters scroll */
+.filters .clear {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  flex: none;
+  height: 36px;
+  padding: 0 11px;
+  border: 1.5px solid var(--ink);
+  background: #fff;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filters .clear:hover {
+  background: #e9edef;
+}
+
+.nothing {
+  display: grid;
+  align-content: center;
+  /* as tall as the parts: the 3D view does not move during a search */
+  min-height: calc(var(--item) * 0.75 + 63px);
+  color: var(--quiet);
+}
+
+.filters:has(> select) {
+  gap: 8px;
+}
+
+.filters select[data-set] {
+  border-color: var(--ink);
+  color: #fff;
+  background: var(--ink);
+}
+
+/* the list itself stays light */
+.filters option {
+  color: #0d2233;
+  background: #fff;
+}
+
+.filters option:disabled {
+  color: #8a969e;
+}
+
 .root .choices small {
   margin-left: 5px;
   color: inherit;
@@ -699,7 +768,7 @@
 
 .row {
   display: flex;
-  justify-content: safe center;
+  justify-content: flex-start;
   gap: 4px;
   /* room for the part under the pointer, which grows */
   margin-top: -16px;
@@ -1562,6 +1631,16 @@
   .heading p,
   .arrow {
     display: none;
+  }
+
+  /* below 16px, iOS zooms in on the list */
+  .filters :is(input, select) {
+    font-size: 16px;
+  }
+
+  /* against the edge of the screen: no filter shows past it */
+  .filters .clear {
+    right: calc(-1 * var(--edge));
   }
 
   .row {

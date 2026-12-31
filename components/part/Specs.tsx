@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { plain, type SheetSection, type Value } from "@/lib/specSheet";
+import { plain, searchFor } from "@/lib/search";
+import type { SheetSection, Value } from "@/lib/specSheet";
 import styles from "./Part.module.css";
 
 /** Addresses in a note become links. */
@@ -33,12 +34,9 @@ const idOf = (title: string) => `sheet-${plain(title).replace(/[^a-z0-9]+/g, "-"
 export default function Specs({ sections }: { sections: SheetSection[] }) {
   const [query, setQuery] = useState("");
   const root = useRef<HTMLElement>(null);
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const has = searchFor(query);
   const found = sections.flatMap(({ title, items }) => {
-    const kept = items.filter(({ label, value }) => {
-      const text = plain(`${title} ${label} ${wordsOf(value)}`);
-      return words.every((word) => text.includes(word));
-    });
+    const kept = items.filter(({ label, value }) => has(`${title} ${label} ${wordsOf(value)}`));
     return kept.length ? [{ title, items: kept }] : [];
   });
   const count = found.reduce((sum, { items }) => sum + items.length, 0);
