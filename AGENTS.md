@@ -35,7 +35,8 @@ npm run build
 | `lib/compatibility.ts` | Règles de compatibilité entre pièces |
 | `lib/specSheet.ts` | Tous les champs affichés sur la fiche d'un composant, avec leur nom en anglais, leur unité et leur section, les dimensions cotées et les valeurs comparées |
 | `lib/cluster.ts` | Regroupe sous un cercle numéroté les pièces trop proches sur les lignes de comparaison d'une fiche |
-| `lib/shelf.ts` | Filtres et tri du carrousel, affichés au-delà de 12 pièces. La marque de la puce vient de `gpuArchitecture` : ajoute une nouvelle architecture dans `MAKERS` |
+| `lib/shelf.ts` | Filtres et tri des pièces. `FILTERS` donne ceux de chaque catégorie, pour `/components` et pour le configurateur, et sous `ALL` ceux que plusieurs catégories partagent : les choix viennent des fiches, et un filtre qui ne trie rien est caché, comme la mémoire une fois le socket AM4 choisi. Dans le configurateur, les cartes graphiques gardent leurs propres boutons au-delà de 12 pièces. La marque de la puce vient de `gpuArchitecture` : ajoute une nouvelle architecture dans `MAKERS` |
+| `lib/search.ts` | Recherche par mots, commune à `/components`, à la fiche d'un composant et au configurateur |
 | `lib/localAi.ts` | Estimations de tokens/s, avec leurs sources en commentaire |
 
 `wordpress/acf/blocks.json` est l'export ACF des blocs de page seulement. Les autres champs n'existent que dans WordPress.

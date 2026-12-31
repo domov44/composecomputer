@@ -371,9 +371,6 @@ export function formatDate(value: unknown) {
   return date && !Number.isNaN(date.valueOf()) ? day.format(date) : null;
 }
 
-/** For a search: without accents or capitals. */
-export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 /** 0 when the part is sold with another one. */
 export function formatPrice(amount: number, currency: string | undefined) {
   if (amount === 0) return "Included";

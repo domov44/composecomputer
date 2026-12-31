@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { mediaUrl } from "@/components/configurator/Picture";
 import type { Part, Step } from "@/lib/configurator";
-import { compare, makersIn, matches, NO_FILTERS, VRAM_STEPS, type Filters } from "@/lib/shelf";
-import { formatNumber, formatPrice, KINDS, plain } from "@/lib/specSheet";
+import { ALL, compare, isFiltered, keeps, type Chosen } from "@/lib/shelf";
+import { search } from "@/lib/search";
+import { formatNumber, formatPrice, KINDS } from "@/lib/specSheet";
 import styles from "./Catalog.module.css";
+import FilterSelects, { ClearFilters } from "./FilterSelects";
 
 /* Room for a posed part at the top of the page, in metres: width and height. The width is the span of `pictures.ts`. */
 const ROOM: Record<string, [number, number]> = {
@@ -52,7 +54,7 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
   const [kind, setKind] = useState(steps.some(({ id }) => id === initial) ? initial : null);
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("newest");
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [chosen, setChosen] = useState<Chosen>({});
 
   useEffect(() => {
     const controller = new AbortController(), { signal } = controller;
@@ -65,7 +67,7 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
 
   function choose(id: string | null) {
     setKind(id);
-    setFilters(NO_FILTERS);
+    setChosen({});
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("type", id);
     else url.searchParams.delete("type");
@@ -73,14 +75,10 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
     list.current!.scrollIntoView({ behavior: "smooth" });
   }
 
-  const words = plain(query).split(/\s+/).filter(Boolean);
-  const cards = steps.find(({ id }) => id === "gpu")?.parts ?? [];
   const found = steps.flatMap((step) => {
     if (kind && step.id !== kind) return [];
-    const parts = step.parts.filter((part) => {
-      const text = plain(`${part.name} ${part.slug} ${severalOf(step)} ${figuresOf(step.id, part)}`);
-      return words.every((word) => text.includes(word)) && (kind !== "gpu" || matches(part, filters));
-    });
+    const parts = search(step.parts.filter((part) => keeps(kind ?? ALL, part, chosen)), query,
+      (part) => `${part.name} ${part.slug} ${severalOf(step)} ${figuresOf(step.id, part)}`);
     return parts.length ? [{ step, parts: sorted(parts, order) }] : [];
   });
   const count = found.reduce((sum, { parts }) => sum + parts.length, 0);
@@ -124,18 +122,8 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
             <select value={order} onChange={(event) => setOrder(event.target.value as Order)} aria-label="Sort">
               {ORDERS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
-            {kind === "gpu" && (
-              <>
-                <select value={filters.maker ?? ""} onChange={(event) => setFilters({ ...filters, maker: event.target.value || null })} aria-label="Chip brand">
-                  <option value="">All chips</option>
-                  {makersIn(cards, NO_FILTERS).map(({ name }) => <option key={name}>{name}</option>)}
-                </select>
-                <select value={filters.vram} onChange={(event) => setFilters({ ...filters, vram: Number(event.target.value) })} aria-label="Video memory">
-                  <option value={0}>Any memory</option>
-                  {VRAM_STEPS.map((size) => <option key={size} value={size}>{size} GB or more</option>)}
-                </select>
-              </>
-            )}
+            <FilterSelects kind={kind ?? ALL} parts={steps.flatMap(({ id, parts }) => (!kind || id === kind ? parts : []))} chosen={chosen} onChange={setChosen} />
+            {(query || isFiltered(chosen)) && <ClearFilters className={styles.clear} onClear={() => { setQuery(""); setChosen({}); }} />}
             <p role="status">{count === 0 ? "No parts found" : `${count} ${count > 1 ? "parts" : "part"}`}</p>
           </div>
         </div>

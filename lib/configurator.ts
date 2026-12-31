@@ -8,6 +8,7 @@ export type Counts = { cpu: number; ram: number; gpu: number; psu: number };
 export type Part = {
   slug: string;
   name: string;
+  brand: string | null;
   specs: string[];
   /** 0 when the part is sold with another one. */
   price: { amount: number; currency: string } | null;
@@ -21,9 +22,14 @@ export type Part = {
   maxMemory: number | null;
   /** Expansion slots of a case. */
   expansionSlots: number | null;
+  /** "Mid Tower", "Rackmount"… */
+  enclosure: string | null;
   /** A server case: it lies flat and opens on top. */
   rack: boolean;
   watts: number | null;
+  cores: number | null;
+  /** 80 PLUS rating of a power supply. */
+  efficiency: string | null;
   /** GB and GB/s. */
   vram: ({ capacity: number; bandwidth: number } & Chip) | null;
   /** RAM bandwidth of a processor in GB/s, all channels in use, and its limit in MT/s with two sticks per channel. */
@@ -79,6 +85,7 @@ function toPart(component: BuildComponent): Part {
   return {
     slug: component.slug,
     name: general?.commercialName || component.title,
+    brand: component.componentBrands?.nodes[0]?.name ?? null,
     specs: [
       general?.generation,
       socket && `Socket ${socket}`,
@@ -135,8 +142,11 @@ function toPart(component: BuildComponent): Part {
     },
     maxMemory: board?.motherboardMemoryMaxGb ?? null,
     expansionSlots: enclosure?.caseMaxGpuSlots ?? null,
+    enclosure: enclosure?.caseType?.[0] ?? null,
     rack: Boolean(enclosure?.caseType?.includes("Rackmount")),
     watts: watts ?? null,
+    cores: cpu?.cpuCoreCount ?? null,
+    efficiency: psu?.psuEfficiency?.[0] ?? null,
     vram: gpu?.vramCapacityGb && gpu.memoryBandwidthGbs
       ? {
         capacity: gpu.vramCapacityGb, bandwidth: gpu.memoryBandwidthGbs,
