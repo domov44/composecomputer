@@ -55,6 +55,8 @@ Les agents ne se parlent pas. Si leurs pièces s'assemblent, écris d'abord un b
 
 La mission de chaque agent tient alors en quelques lignes : les chemins complets du brief et du skill, son dossier, son port, les données officielles de sa pièce, les photos à regarder, les erreurs à éviter. Pour une seule pièce, mets tout dans la mission, sans brief.
 
+Pour des cartes graphiques, le brief commun existe déjà : `.agents/skills/pc-part-anchors/gpu.md`. Crée un dossier de travail par carte, avec sa fiche dans `fiche.json`, puis donne seulement dans la mission le slug, les chemins, le port et ce qui est propre à la carte.
+
 Ne surveille pas les agents, leur réponse arrive toute seule. Remplis les fiches pendant ce temps.
 
 ## 4. Remplir les fiches
@@ -97,7 +99,7 @@ Renvoie un défaut de forme à l'agent qui a fait le modèle, dans son fil, avec
 
 Envoie seulement la version finale avec `wp.model`. Un modèle corrigé après l'envoi a besoin d'un nouveau nom : `wp.model("silverstone-rm44", "silverstone-rm44-v2-anchors.glb")`.
 
-Ajoute à `pc-part-anchors` ce que ces modèles t'ont appris : coin du détrompeur d'un nouveau socket, numérotation, nouvelle référence.
+Ajoute à `pc-part-anchors` ce que ces modèles t'ont appris : coin du détrompeur d'un nouveau socket, numérotation, nouvelle référence. Un défaut vu sur une carte graphique va dans `gpu.md`, dans la partie qui en parle. Ne garde pas ces leçons dans ton dossier temporaire : un redémarrage le vide.
 
 ## 6. Adapter le code et tester
 
