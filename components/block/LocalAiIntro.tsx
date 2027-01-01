@@ -7,17 +7,17 @@ import styles from "./LocalAiIntro.module.css";
 /* Content of the block, until it has its own fields in WordPress. */
 const CONTENT = {
   title: "What is local AI?",
-  text: "Most AI runs in the cloud, on the servers of a company. Local AI runs on the graphics card of your own PC: you download a model once, and it answers without Internet.",
+  text: "Most AI assistants run on the servers of a company. Local AI does the same work at home: you download a model once, and the graphics card of your PC runs it.",
   /** Slug of the card. */
   card: "nvidia-geforce-rtx-3090-founders-edition",
-  local: { title: "On your PC", text: "Your graphics card writes the answers. Your questions never leave the PC.", after: "Still answering. It does not need Internet." },
-  cloud: { title: "In the cloud", text: "Your questions go to a data center, and the answers come back.", after: "No connection, no answer." },
+  local: { title: "On your PC", text: "Your graphics card writes the answer. Your questions stay with you.", after: "Still answering. It does not need the Internet." },
+  cloud: { title: "In the cloud", text: "Your question goes to a data center, and the answer comes back.", after: "No connection, no answer." },
   cut: "Cut the cable",
   plug: "Plug it back in",
   reasons: [
-    { title: "It stays private", text: "What you write is not sent to anyone." },
-    { title: "No subscription", text: "Once you have the PC, you only pay for its electricity." },
-    { title: "It is yours", text: "It works without Internet, and the model only changes when you decide." },
+    { title: "It is private", text: "What you write stays on your PC." },
+    { title: "No subscription", text: "Open models are free to download. You pay for the PC and its electricity." },
+    { title: "It works offline", text: "No Internet, no account, and no limit on messages." },
   ],
 };
 

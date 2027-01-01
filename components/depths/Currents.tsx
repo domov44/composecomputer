@@ -62,7 +62,7 @@ export default function Currents({ speeds, vram, ram, card, question, answer, no
           {tunnel(vram, "vram", fish - moved)}
           {tunnel(ram, "ram", moved)}
           <label className={styles.slider}>
-            <span>Move the model</span>
+            <span>Move the model to the RAM</span>
             <input type="range" min={0} max={fish} value={moved} onChange={({ target }) => setMoved(Number(target.value))}
               style={{ "--at": `${(100 * moved) / fish}%` } as CSSProperties} aria-valuetext={`${moved} of ${fish} GB in RAM, ${show(speed)} tokens per second`} />
             <span className={styles.ends} aria-hidden><i>All in VRAM</i><i>All in RAM</i></span>
