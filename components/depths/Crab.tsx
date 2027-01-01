@@ -1,9 +1,9 @@
-import styles from "../block/LocalAiIntro.module.css";
+import styles from "./Crab.module.css";
 
-/** The one who cuts the cable. */
+/** It lives at the bottom of the sea. */
 export default function Crab() {
   return (
-    <g className={styles.crab}>
+    <g>
       <path className={styles.legs} d="M-22-6-36 6-32 16M-16-2-26 12-22 20M22-6 36 6 32 16M16-2 26 12 22 20" />
       <path fill="#e2603c" d="M-28-14-16-28H16L28-14 18 0H-18Z" />
       <path fill="#f07f52" d="M-28-14-16-28H16L4-16Z" />

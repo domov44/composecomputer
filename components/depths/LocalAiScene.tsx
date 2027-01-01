@@ -2,117 +2,101 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import styles from "../block/LocalAiIntro.module.css";
-import Crab from "./Crab";
-import Lantern from "./Lantern";
-import City from "./City";
-import Rock from "./Rock";
-import StreetLamp from "./StreetLamp";
+import { link } from "../lighthouse/link";
+import type { Dive } from "./undersea";
 
-export type Side = { title: string; text: string; /** Once the cable is cut. */ after: string };
+export type Side = { title: string; text: string; /** Once the Internet is off. */ after: string };
 
-/*
- * The cable, in two halves that fall when it is cut: from the street lamp to the middle, then to the city. `at` is the
- * middle, `pivots` the points where the halves are held.
- */
-const CABLES = {
-  wide: { box: "0 0 1440 1130", start: "M630 552 688 562", halves: ["M688 562C700 676 738 762 800 790", "M800 790C856 815 912 838 1002 866"], at: [800, 790], pivots: ["688px 562px", "1002px 866px"] },
-  narrow: { box: "0 0 390 300", start: "M352 -170 386 -164", halves: ["M386 -164C388 30 290 122 205 142", "M205 142C90 170 14 300 34 566"], at: [205, 142], pivots: ["386px -164px", "34px 566px"] },
-};
+/** Heights of the window: how much of the hero the water can cover (also in the CSS), how high it rises on it, and how long the dive is. */
+const COVER = 0.16, RISE = 0.115, DIVE = 1.35;
+/** How far the visitor is, from 0 to 1, when the title, then the captions appear. */
+const TITLE = [0.42, 0.66], CAPTIONS = [0.62, 0.92];
 
-function Cable({ kind }: { kind: keyof typeof CABLES }) {
-  const { box, start, halves, at: [x, y], pivots } = CABLES[kind];
-  const whole = `${start}${halves[0].replace(/^M\S+ [\d.-]+/, "")}${halves[1].replace(/^M\S+ [\d.-]+/, "")}`;
-  return (
-    <svg className={styles.cable} data-kind={kind} viewBox={box} aria-hidden>
-      <path className={styles.wire} d={start} />
-      {halves.map((half, index) => (
-        <g key={half} className={styles.half} data-side={index ? "right" : "left"} style={{ transformOrigin: pivots[index] }}>
-          <path className={styles.wire} d={half} />
-          <path className={styles.shine} d={half} />
-        </g>
-      ))}
-      {/* questions go, answers come back */}
-      <g className={styles.pulses}>
-        {[0, 1.6, 3.2].map((begin) => (
-          <circle key={begin} r="6" fill="#ffd766"><animateMotion dur="4.8s" begin={`${begin}s`} repeatCount="indefinite" path={whole} /></circle>
-        ))}
-        {[0.8, 2.4, 4].map((begin) => (
-          <circle key={begin} r="5" fill="#9fe6ff">
-            <animateMotion dur="4.8s" begin={`${begin}s`} repeatCount="indefinite" path={whole} keyPoints="1;0" keyTimes="0;1" calcMode="linear" />
-          </circle>
-        ))}
-      </g>
-      <g transform={`translate(${x} ${y})`}>
-        <g className={styles.spark}><path d="M0-30V-14M22-22 11-11M30 0H14M-22-22-11-11M-30 0H-14" /></g>
-        <Crab />
-      </g>
-    </svg>
-  );
-}
+const between = ([from, to]: number[], x: number) => { const k = Math.max(0, Math.min(1, (x - from) / (to - from))); return k * k * (3 - 2 * k); };
 
-/** A graphics card makes its own light. Next to it, a street lamp needs the one of a city, through a cable that the visitor can cut. */
-export default function LocalAiScene({ local, cloud, card, cutLabel, plugLabel, children }: {
+/** The visitor dives under the hero, and finds a graphics card that works alone, next to a city that needs the Internet. */
+export default function LocalAiScene({ local, cloud, card, offLabel, onLabel, children }: {
   local: Side;
   cloud: Side;
   /** Address of its 3D model. */
   card: string | null;
-  cutLabel: string;
-  plugLabel: string;
+  offLabel: string;
+  onLabel: string;
   children: ReactNode;
 }) {
-  const root = useRef<HTMLDivElement>(null), water = useRef<HTMLCanvasElement>(null);
-  const [cut, setCut] = useState(false);
+  const root = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), line = useRef<SVGSVGElement>(null);
+  const dive = useRef<Dive>({ line: COVER, length: DIVE, depth: 0, offline: false });
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => { dive.current.offline = offline; }, [offline]);
 
   useEffect(() => {
-    const controller = new AbortController(), { signal } = controller, element = root.current!;
-    const near = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      near.disconnect();
-      // Without 3D, the words still explain it.
-      Promise.all([import("./water"), import("../part/gallery")]).then(([{ createWater }, { createGallery }]) => {
-        if (signal.aborted) return;
-        createWater({ root: element, canvas: water.current!, signal });
-        createGallery({ root: element, backdrop: null, signal, lit: true });
-      }).catch((reason) => console.error("Local AI:", reason));
-    }, { rootMargin: "300px" });
-    near.observe(element);
-    signal.addEventListener("abort", () => near.disconnect(), { once: true });
+    const controller = new AbortController(), { signal } = controller, element = root.current!, screen = view.current!;
+    let frame = 0, seen = false;
+
+    function follow(now: number) {
+      const { top } = element.getBoundingClientRect(), { clientWidth: width, clientHeight: height } = screen;
+      const depth = dive.current.depth = Math.max(0, Math.min(1, -top / (DIVE * height)));
+      element.style.setProperty("--title", `${between(TITLE, depth)}`);
+      element.style.setProperty("--captions", `${between(CAPTIONS, depth)}`);
+      element.toggleAttribute("data-arrived", depth > 0.8);
+
+      /* the water only rises over the hero once the visitor scrolls: at the top of the page, it is under the window */
+      const risen = between([0, 0.5], (height - top) / height - COVER), t = now / 1000, above = top > -COVER * height;
+      dive.current.line = COVER - RISE * risen;
+      element.toggleAttribute("data-night", link.night > 0.5);
+      if (above) {
+        const points: string[] = [];
+        for (let x = -12; x <= width + 12; x += 12) {
+          const wave = 0.016 * Math.sin(x * 0.006 + t * 1.1) + 0.008 * Math.sin(x * 0.013 - t * 1.7) + 0.012 * Math.sin(x * 0.0027 + t * 0.6);
+          points.push(`${x} ${(height * (COVER + risen * (wave - RISE)) + Math.min(0, top)).toFixed(1)}`);
+        }
+        for (const path of line.current!.children) path.setAttribute("d", `M${points.join("L")}`);
+        screen.style.clipPath = `polygon(${points.map((point) => point.replace(/(\S+) (\S+)/, "$1px $2px")).join()}, ${width + 12}px 100%, -12px 100%)`;
+      } else screen.style.clipPath = "none";
+      line.current!.style.opacity = above ? `${risen * (1 - 0.6 * link.night)}` : "0";
+      frame = seen ? requestAnimationFrame(follow) : 0;
+    }
+    const watch = new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      if (seen && !frame) frame = requestAnimationFrame(follow);
+    });
+    watch.observe(element);
+    follow(performance.now());
+
+    // Without 3D, the words still explain it.
+    import("./undersea").then(({ createUndersea }) => {
+      if (!signal.aborted) return createUndersea({ canvas: canvas.current!, dive: dive.current, card, signal });
+    }).catch((reason) => { if (!signal.aborted) console.error("Local AI:", reason); });
+    signal.addEventListener("abort", () => { cancelAnimationFrame(frame); watch.disconnect(); }, { once: true });
     return () => controller.abort();
-  }, []);
+  }, [card]);
+
+  /* with the keyboard, the button can be reached before the visitor has scrolled to it */
+  function arrive() {
+    const element = root.current!, height = view.current!.clientHeight;
+    if (dive.current.depth < 0.9) scrollTo({ top: element.getBoundingClientRect().top + scrollY + DIVE * height });
+  }
 
   const caption = ({ title, text, after }: Side) => (
     <div className={styles.caption}>
       <h3>{title}</h3>
-      <p>{cut ? after : text}</p>
+      <p>{offline ? after : text}</p>
     </div>
   );
   return (
-    <div ref={root} className={styles.scene} data-cut={cut || undefined}>
-      <div className={styles.home}>
-        <Rock>
-          <StreetLamp />
-        </Rock>
+    <div ref={root} className={styles.dive} data-offline={offline || undefined}>
+      <div ref={view} className={styles.view}>
+        <canvas ref={canvas} className={styles.sea} aria-hidden />
+        <div className={styles.shade} aria-hidden />
+        <div className={styles.copy}>{children}</div>
+        <div className={styles.sides} aria-live="polite">
+          {caption(local)}
+          {caption(cloud)}
+        </div>
+        <button type="button" onClick={() => setOffline(!offline)} onFocus={arrive}>{offline ? onLabel : offLabel}</button>
       </div>
-      {/* without the city, the night falls */}
-      <div className={styles.night} aria-hidden />
-      <div className={`${styles.cloud} ${styles.city}`}>
-        <div className={styles.haze} aria-hidden />
-        <Rock seed={4}><City /></Rock>
-      </div>
-      <div className={styles.sea} aria-hidden><canvas ref={water} className={styles.water} /></div>
-      {children}
-      <div className={styles.home}>
-        <span className={styles.lampLight} data-lamp={cut ? 0 : 0.75} data-halo={170} data-cold />
-        <Lantern className={styles.lantern} power={cut ? 1 : 0.75} reach={cut ? 760 : 420} halo={cut ? 460 : 300} />
-        {card && <canvas className={styles.card} data-model={card} data-step="gpu" data-fit="ground" data-spin={cut ? 11 : 6} role="img" aria-label="A graphics card with a lantern on it" />}
-        {caption(local)}
-      </div>
-      <div className={styles.cloud}>{caption(cloud)}</div>
-      <Cable kind="wide" />
-      <div className={styles.link}>
-        <Cable kind="narrow" />
-        <button type="button" aria-pressed={cut} onClick={() => setCut(!cut)}>{cut ? plugLabel : cutLabel}</button>
-      </div>
+      <svg ref={line} className={styles.line} aria-hidden><path /><path /></svg>
     </div>
   );
 }

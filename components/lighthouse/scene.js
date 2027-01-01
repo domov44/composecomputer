@@ -1,9 +1,10 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { LENS, POSTS, ROCKS, link, rockShape } from "./link";
 
 /* cx: tower position (share of width), hy: horizon line, h and z: camera */
-const PLACE = {cx:.28, hy:.72, h:.55, z:9};
+const PLACE = {cx:LENS.cx, hy:.72, h:.55, z:LENS.z};
 /* Without a pointer the sun runs a full day: it rises on the left, sets on the right, then passes under the horizon.
    seconds: length of a day, start: angle at load (0 is sunrise), idle: ms without a pointer before the cycle resumes */
 const CYCLE = {seconds:60, start:.3, idle:5000, width:.42, noon:.5, midnight:.25};
@@ -192,7 +193,7 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   const sail = (a,b,c) => { const s = new T.BufferGeometry(); s.setAttribute('position',new T.BufferAttribute(new Float32Array([...a,...b,...c]),3)); s.computeVertexNormals(); return s; };
   function sailboat(w, k, c, hc = 0x8a4b2c) {
     const g = YXZ(new T.Group()); g.scale.setScalar(k); w.s.add(g); const P = (...a) => w.put(...a), m = std(c,{side:T.DoubleSide,emissive:C(c),emissiveIntensity:.05});
-    P(HULL,hc,[0,.05,0],[.1,.08,.27],[0,0,0],{side:T.DoubleSide},g); P('box',0xc79c6c,[0,.048,0],[.16,.01,.4],[0,0,0],0,g); P('cyl',0x6b4a33,[0,.38,.02],[.006,.68,.006],[0,0,0],0,g);
+    link.hulls.push({boat:g, color:hc, sails:true}); P(HULL,hc,[0,.05,0],[.1,.08,.27],[0,0,0],{side:T.DoubleSide},g); P('box',0xc79c6c,[0,.048,0],[.16,.01,.4],[0,0,0],0,g); P('cyl',0x6b4a33,[0,.38,.02],[.006,.68,.006],[0,0,0],0,g);
     P(sail([0,.7,0],[0,.1,0],[.07,.1,-.27]),m,[0,0,0],1,[0,0,0],0,g); P(sail([0,.62,.04],[0,.1,.05],[.05,.1,.27]),m,[0,0,0],1,[0,0,0],0,g);
     P('sph',w.lampB ||= w.lamp(0xffd08a,7),[0,.13,.2],.018,[0,0,0],0,g); P('sph',pickOf(COATS),[0,.1,-.1],[.022,.045,.022],[0,0,0],0,g); P('sph',pickOf(SKIN),[0,.16,-.1],.016,[0,0,0],0,g); batch(g, [...g.children]); return g;
   }
@@ -282,7 +283,7 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     /* the keeper leaves home, fishes, then returns */
     { const r = rod(w), [x,z] = pier(1.96,-.085), J = journey(...HOME,[...walkOut.map(carry),carry({to:pier(1.5)}),carry({to:[x,z]}),{hold:34,face:-PI/2,act:'fish'},carry({to:pier(1.5)}),...walkIn.map(carry),{hold:9,face:PI,vis:0}]); L.push({coat:0x2f5f8f,pants:0x39424c,hat:0x24435c,hair:0xd9d4cc,at:t => { const P = J(t+24); return P.act === 'fish' ? {...P,...fishArms(P)} : P; },after:r}); }
     /* a visitor rows in, looks at the card, leaves */
-    { const g = YXZ(new T.Group()); g.scale.setScalar(.95); w.s.add(g); w.put(HULL,0x3f8f86,[0,.055,0],[.1,.075,.27],[0,0,0],{side:T.DoubleSide},g); w.put('box',0xd6ab78,[0,.03,0],[.13,.01,.4],[0,0,0],0,g); w.put('box',0xf4f1ea,[0,.052,.02],[.18,.012,.05],[0,0,0],0,g); w.put('sph',w.lamp(0xffd08a,7),[0,.1,.25],.016,[0,0,0],0,g);
+    { const g = YXZ(new T.Group()); g.scale.setScalar(.95); w.s.add(g); link.hulls.push({boat:g, color:0x3f8f86, sails:false}); w.put(HULL,0x3f8f86,[0,.055,0],[.1,.075,.27],[0,0,0],{side:T.DoubleSide},g); w.put('box',0xd6ab78,[0,.03,0],[.13,.01,.4],[0,0,0],0,g); w.put('box',0xf4f1ea,[0,.052,.02],[.18,.012,.05],[0,0,0],0,g); w.put('sph',w.lamp(0xffd08a,7),[0,.1,.25],.016,[0,0,0],0,g);
       batch(g, [...g.children]);
       const oars = [-1,1].map(s => { const o = YXZ(new T.Group()); o.position.set(s*.095,.07,-.03); g.add(o); w.put('cyl',0xc79c6c,[s*.1,0,0],[.005,.27,.005],[0,0,PI/2],0,o); w.put('box',0xf4f1ea,[s*.235,0,0],[.06,.006,.026],[0,0,0],0,o); return [o,s]; });
       const In = new T.CatmullRomCurve3([V(7,0,1.0),V(4.4,0,1.25),V(2.2,0,1.15),V(1.5,0,1.42),V(1.03,0,1.86)]), Out = new T.CatmullRomCurve3([V(1.03,0,1.86),V(1.5,0,1.45),V(2.2,0,1.12),V(3.2,0,1.05),V(4.8,0,.9),V(7.4,0,1.1)]), A = 24, B = 24, dock = pier(1.86,.07);
@@ -311,15 +312,14 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   const buildLighthouse = () => {
       const base = .52, w = makePlace({base, glow:0xffdf9a, noon:[0xc4e8ea,0x1c7d9e], set:[0xff9a6a,0x355f92], night:[0x173350,0x040b1a], fog:[12,85], cloud:1.05, yaw:.42});
       ground(w, {color:0x0f5668, rough:.3, ripple:.15, mirror:'.86', pat:`float r=length(P*vec2(.8,1.05)); float foam=smoothstep(.42,.75,fbm(P*6.+vec2(gt*.12,0.)))*smoothstep(1.95,1.35,r+.25*sin(gt*.8+atan(P.y,P.x)*3.)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),foam); wet*=1.-foam*.9; float cap=smoothstep(.77,.85,fbm(P*vec2(2.2,5.)-vec2(gt*.15,gt*.05)))*smoothstep(.5,.0,fw); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),cap*.6); wet*=1.-cap*.5;`});
-      const rocks = [], rock = (x,y,z,sx,sy,sz,c,k) => { const g = new T.IcosahedronGeometry(1,3), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const v = V(q.getX(i),q.getY(i),q.getZ(i)), n = 1+.2*Math.sin(v.x*4+k)*Math.sin(v.y*5+k*2)+.12*Math.sin(v.z*11+k)*Math.cos(v.x*9); v.multiplyScalar(n); if (k < 2 && v.y > .72) v.y = .72+(v.y-.72)*.15; q.setXYZ(i,v.x,v.y,v.z); } g.computeVertexNormals(); const m = w.put(g,std(c,{flatShading:true}),[x,y,z],[sx,sy,sz],[0,k,0]); rocks.push(m); return m; };
-      rock(0,-.06,0,1.55,.72,1.2,0x7d7468,1.0); rock(-1.35,-.1,.35,.6,.42,.5,0x6d655b,2.4); rock(1.25,-.16,-.1,.55,.5,.55,0x857b6d,3.1); rock(.95,-.1,.85,.42,.28,.36,0x6d655b,4.4);
+      const rocks = ROCKS.map(([x,y,z,sx,sy,sz,c,k]) => w.put(rockShape(k),std(c,{flatShading:true}),[x,y,z],[sx,sy,sz],[0,k,0]));
       w.h = island(w,rocks);
       /* keeper's house and pier */
       w.put('box',0xf7f3ea,[-.92,.6,.12],[.3,.24,.24]); w.put('cone',0xd9482b,[-.92,.8,.12],[.25,.18,.22],[0,PI/4,0]); w.put('box',w.lamp(0xffc46b,5),[-.92,.61,.245],[.07,.08,.01]); w.put('box',0x6b4a33,[-.82,.56,.245],[.05,.13,.012]);
-      const wood = 0x9a724c; for (let i = 0; i < 22; i++) w.put('box',wood,[.45+i*.012,.12,1.05+i*.105],[.3,.025,.09]); for (let i = 0; i < 6; i++) for (const s of [-.14,.14]) w.put('cyl',0x6b4a33,[.46+i*.055+s,.06,1.1+i*.44],[.014,.32,.014]); const lp = w.lamp(0xffd08a,7); for (let i = 0; i < 6; i++) w.put('sph',lp,[.6+i*.055,.25,1.1+i*.44],.02);
+      const wood = 0x9a724c; for (let i = 0; i < 22; i++) w.put('box',wood,[.45+i*.012,.12,1.05+i*.105],[.3,.025,.09]); for (const [x,z] of POSTS) w.put('cyl',0x6b4a33,[x,.06,z],[.014,.32,.014]); const lp = w.lamp(0xffd08a,7); for (let i = 0; i < 6; i++) w.put('sph',lp,[.6+i*.055,.25,1.1+i*.44],.02);
       /* boats */
       const boats = [[-3.2,3.0,1.1,0],[2.6,2.5,1.25,1],[4.6,.6,1,2],[6.4,-2.5,1,3],[3.4,-3.2,.9,4],[-4.6,-1.4,1,5],[8.5,-6,1,0],[5.2,-7,1,1],[11,-9,1.1,2],[-8,-7,1,3],[1.8,-9,1,4],[14,-14,1.2,5],[7,-13,1.1,0]], CO = [0xffffff,0xf2683c,0xf7d774,0xffffff,0x57b0b8,0xf49bb0];
-      for (const [x,z,k,c] of boats) { const g = new T.Group(); g.scale.setScalar(k); w.s.add(g); w.put(HULL,pickOf([0x8a4b2c,0xf4f1ea,0x24435c]),[0,.05,0],[.1,.08,.27],[0,0,0],{side:T.DoubleSide},g); w.put('box',0xc79c6c,[0,.048,0],[.16,.01,.4],[0,0,0],0,g); w.put('cyl',0x6b4a33,[0,.38,.02],[.006,.68,.006],[0,0,0],0,g); const sm = std(CO[c],{side:T.DoubleSide,emissive:C(CO[c]),emissiveIntensity:.05}); w.put(sail([0,.7,.0],[0,.1,.0],[.07,.1,-.27]),sm,[0,0,0],1,[0,0,0],0,g); w.put(sail([0,.62,.04],[0,.1,.05],[.05,.1,.27]),sm,[0,0,0],1,[0,0,0],0,g); w.put('sph',lp,[0,.13,.2],.018,[0,0,0],0,g); w.put('sph',pickOf(COATS),[0,.1,-.1],[.022,.045,.022],[0,0,0],0,g); w.put('sph',pickOf(SKIN),[0,.16,-.1],.016,[0,0,0],0,g);
+      for (const [x,z,k,c] of boats) { const g = new T.Group(); g.scale.setScalar(k); w.s.add(g); const hc = pickOf([0x8a4b2c,0xf4f1ea,0x24435c]); link.hulls.push({boat:g, color:hc, sails:true}); w.put(HULL,hc,[0,.05,0],[.1,.08,.27],[0,0,0],{side:T.DoubleSide},g); w.put('box',0xc79c6c,[0,.048,0],[.16,.01,.4],[0,0,0],0,g); w.put('cyl',0x6b4a33,[0,.38,.02],[.006,.68,.006],[0,0,0],0,g); const sm = std(CO[c],{side:T.DoubleSide,emissive:C(CO[c]),emissiveIntensity:.05}); w.put(sail([0,.7,.0],[0,.1,.0],[.07,.1,-.27]),sm,[0,0,0],1,[0,0,0],0,g); w.put(sail([0,.62,.04],[0,.1,.05],[.05,.1,.27]),sm,[0,0,0],1,[0,0,0],0,g); w.put('sph',lp,[0,.13,.2],.018,[0,0,0],0,g); w.put('sph',pickOf(COATS),[0,.1,-.1],[.022,.045,.022],[0,0,0],0,g); w.put('sph',pickOf(SKIN),[0,.16,-.1],.016,[0,0,0],0,g);
         batch(g, [...g.children]);
         const f = Math.atan2(-x,-z), ph = rnd(6); const go = t => { const u = 1-.12*Math.sin(t*.05+ph)-.05; g.position.set(x*u,Math.sin(t*1.1+ph)*.018,z*u); g.rotation.set(Math.sin(t*.9+ph)*.05,f+Math.sin(t*.05)*.1,.07+Math.sin(t*1.2+ph)*.07); }; go(0); w.tick.push(go); }
       /* rotating beams */
@@ -337,7 +337,7 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   /* ================= engine ================= */
   let W = 1, H = 1, time = 0, tick = 0, stale = true;
   const spin = new T.Quaternion(), AXIS = V(0,0,1);
-  const cam = new T.PerspectiveCamera(34, 1, .05, 900), cam2 = cam.clone();
+  const cam = new T.PerspectiveCamera(LENS.fov, 1, .05, 900), cam2 = cam.clone();
   /* no antialiasing: the ripples blur the reflection anyway */
   const rt = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType});
   /* the mirror only sees what is above the water */
@@ -376,12 +376,13 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   function draw() {
     /* shadows and the ray mask change slowly: refresh them on alternate frames */
     const even = tick++ % 2 === 0; if (even || stale) R.shadowMap.needsUpdate = true;
-    const p = PLACE, o = w.o, small = W <= 800, cx = small ? .5 : p.cx, camX = view.x * PARALLAX.x, camY = p.h - view.y * PARALLAX.y, hy = horizon(), z = small ? p.z * 1.32 : p.z, t = time;
+    const p = PLACE, o = w.o, small = W <= 800, cx = small ? .5 : p.cx, camX = view.x * PARALLAX.x, camY = p.h - view.y * PARALLAX.y, hy = horizon(), z = small ? p.z * LENS.narrow : p.z, t = time;
     /* fixed camera */
     const vis = 2 * z * Math.tan(17 * PI / 180); cam.aspect = W / H; cam.position.set(camX, camY, z); cam.rotation.set(0,0,0); cam.setViewOffset(W, H, (.5 - cx) * W, (.5 - hy) * H, W, H); cam.updateMatrixWorld(); w.dome.position.copy(cam.position);
     /* sun: exactly under the pointer */
     const sx = sun.x, sy = sun.y, dx = (sx - cx) * vis * W / H / z, dy = (hy - sy) * vis / z, e = (hy - sy) / hy;
     const k = step(.02,.62,e), night = 1 - step(-.13,.03,e), day = 1 - night, dir = V(dx,dy,-1).normalize();
+    link.night = night; link.x = camX;
     const S = w.sky; S.sun.value.copy(dir); S.t.value = t; S.night.value = night; S.vis.value = 1 - step(-.0,-.1,e);
     lerp3(S.hor.value, o.night[0], o.noon[0], o.set[0], k, night); lerp3(S.zen.value, o.night[1], o.noon[1], o.set[1], k, night); S.sc.value.set(0xff8a45).lerp(A.set(0xfff3dc), k); w.s.fog.color.copy(S.hor.value);
     /* shadows come towards us and turn with the sun */
@@ -406,6 +407,7 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
     w.gu.gt.value = t; R.render(w.s, cam);
     if (rayU.a.value > .01) castRays();
   }
+  link.hulls.length = 0;
   const w = buildLighthouse();
   let ratio = 1, quality = 1, pace = {};
   const resetPace = () => { quality = 1; pace = {state:'warm', frames:0, total:0, first:0}; };
@@ -451,7 +453,7 @@ export async function mountLighthouse({canvas, hero, src, signal, onError}) {
   /* sections follow the hero on the page: stop rendering once it is scrolled away */
   const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); });
   signal.addEventListener('abort', () => {
-    cancelAnimationFrame(frame); resize.disconnect(); visibility.disconnect();
+    cancelAnimationFrame(frame); resize.disconnect(); visibility.disconnect(); link.hulls.length = 0;
     w.s.add(flare); disposeObjects(w.s); disposeObjects(rayS); disposeObjects(rayOut); black.dispose();
     for (const target of [...targets, rt, maskRT, rayRT]) target.dispose();
     pm.dispose(); R.dispose();
