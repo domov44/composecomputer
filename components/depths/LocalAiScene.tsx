@@ -5,7 +5,7 @@ import styles from "../block/LocalAiIntro.module.css";
 import { link } from "../lighthouse/link";
 import type { Dive } from "./undersea";
 
-export type Side = { title: string; text: string; /** Once the Internet is off. */ after: string };
+export type Side = { title: string; text?: string | null; /** Once the Internet is off. */ after?: string | null };
 
 /** Heights of the window: how much of the hero the water can cover (also in the CSS), how high it rises on it, and how long the dive is. */
 const COVER = 0.16, RISE = 0.115, DIVE = 1.35;

@@ -199,8 +199,8 @@ export async function createUndersea({ canvas, dive, card, signal }: {
     /* not in front of the card */
     if (z > 0.35 && Math.abs(x) < 1.75) return null;
     const blade = new T.PlaneGeometry(0.13, tall, 1, 8).translate(0, tall / 2, 0);
-    put(blade, matt([0x3f9a62, 0x62b04f, 0x2f7f6a][index % 3], { side: T.DoubleSide }), [x, LEDGE - 0.03, z], [1, 1, 1], [0, dice(0, 3), 0], island);
-    return { position: blade.attributes.position, rest: blade.attributes.position.array.slice(), tall, phase: dice(0, 6) };
+    const mesh = put(blade, matt([0x3f9a62, 0x62b04f, 0x2f7f6a][index % 3], { side: T.DoubleSide }), [x, LEDGE - 0.03, z], [1, 1, 1], [0, dice(0, 3), 0], island);
+    return { mesh, covers: z > 0.35 && x < 2.7, position: blade.attributes.position, rest: blade.attributes.position.array.slice(), tall, phase: dice(0, 6) };
   }).filter((weed) => weed !== null);
   [[-2.1, 0.9, 0.3], [1.95, 1.15, 0.26], [2.25, 0.5, 0.34], [-1.8, 1.35, 0.2]].forEach(([x, z, tall], coral) => {
     for (let arm = 0; arm < 7; arm++) {
@@ -417,7 +417,9 @@ export async function createUndersea({ canvas, dive, card, signal }: {
       hull.scale.copy(boat.scale);
       hull.scale.y *= Math.max(under, 0.001);
     }
-    for (const { position, rest, tall: length, phase } of weeds) {
+    for (const { mesh, covers, position, rest, tall: length, phase } of weeds) {
+      /* there the card is further on the right of the rock */
+      mesh.visible = !small || !covers;
       for (let point = 0; point < position.count; point++) {
         const k = rest[point * 3 + 1] / length;
         position.setX(point, rest[point * 3] * (1 - k * 0.75) + 0.2 * k * k * Math.sin(t * 1.2 + phase + k * 2.5));
@@ -536,7 +538,10 @@ export async function createUndersea({ canvas, dive, card, signal }: {
   });
   model.position.sub(box.getCenter(new T.Vector3()));
   hold.position.y = (size.y * scale) / 2;
-  lantern.position.y = size.y * scale - 0.01;
   home.add(hold.add(model));
+  /* on the card itself: its bracket can be higher */
+  home.updateWorldMatrix(true, true);
+  const top = home.localToWorld(new T.Vector3(0, 9, 0)), [roof] = new T.Raycaster(top, new T.Vector3(0, -1, 0)).intersectObject(model, true);
+  lantern.position.y = (roof ? home.worldToLocal(roof.point).y : size.y * scale) - 0.01;
   fans = turning;
 }
