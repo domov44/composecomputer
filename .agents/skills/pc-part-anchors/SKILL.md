@@ -101,6 +101,8 @@ Le script applique les rotations d'une tour. Sur un serveur, donne-les toi-même
 
 ### Carte graphique
 
+Lis aussi `gpu.md`, à côté de ce fichier : sources, défauts déjà rencontrés, contrôles et réponse attendue.
+
 Ces cotes, en mm depuis le `plug`, sont celles des cartes du site. Elles tombent juste dans les boîtiers :
 
 - **Équerre** : tôle de x = -61 à -60, patte du haut pliée jusqu'à x = -72, languettes du bas jusqu'à y = -19,7. Les emplacements suivants sont tous les 20,32 mm vers +Z.
