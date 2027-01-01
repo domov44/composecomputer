@@ -25,7 +25,7 @@ function createFins() {
 }
 
 /** The same parts, with light in their fans. */
-function lightFans(library: Library): Library {
+export function lightFans(library: Library): Library {
   const lit = new WeakSet<Model>();
   return {
     ...library,

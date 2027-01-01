@@ -1,0 +1,17 @@
+.legs {
+  fill: none;
+  stroke: #b8442a;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.claw {
+  transform-origin: 26px -14px;
+  animation: claw 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes claw {
+  from { transform: rotate(6deg); }
+  to { transform: rotate(-9deg); }
+}

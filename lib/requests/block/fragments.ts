@@ -27,6 +27,19 @@ export const BLOCK_HERO_MODEL = `
   }
 `;
 
+export const BLOCK_LOCAL_AI_INTRO = `
+  ... on BlocksContentLocalAiIntroLayout {
+    title
+    text
+    card(first: 1) { nodes { ... on Component { slug } } }
+    local { title text after }
+    cloud { title text after }
+    offLabel
+    onLabel
+    reasons { title text }
+  }
+`;
+
 /* WPGraphQL returns 10 entries when no number is given. */
 export const BLOCK_CARD_DEPTHS = `
   ... on BlocksContentCardDepthsLayout {

@@ -1,12 +1,13 @@
 .root {
   --surface: #326a7f;
-  /* the scene is drawn on 1440 pixels */
-  --u: calc(min(100vw, 1920px) / 1440);
+  --deep: #15465f;
+  /* how much of the hero the water can cover, also in LocalAiScene */
+  --cover: 16svh;
   position: relative;
-  padding-bottom: 120px;
+  margin-top: calc(-1 * var(--cover));
   color: #fff;
-  background: linear-gradient(var(--surface), #1b5069 45%, #184c66);
   font: 18px/1.4 var(--font-sofia), system-ui, sans-serif;
+  pointer-events: none;
 }
 
 /* the water of the hero gets deeper before it ends */
@@ -14,12 +15,11 @@
   content: "";
   position: absolute;
   z-index: 1;
+  top: calc(var(--cover) - min(170px, 20svh));
   right: 0;
-  bottom: 100%;
   left: 0;
   height: min(170px, 20svh);
   background: linear-gradient(rgba(50, 106, 127, 0), var(--surface));
-  pointer-events: none;
 }
 
 .root :is(h2, h3, p, ul) {
@@ -29,28 +29,82 @@
 }
 
 .root h3 {
-  font: 700 clamp(21px, calc(27 * var(--u)), 34px) / 1.1 var(--font-title), system-ui, sans-serif;
+  font: 700 clamp(20px, 1.9vw, 34px) / 1.1 var(--font-title), system-ui, sans-serif;
   font-stretch: 114%;
   letter-spacing: -0.03em;
 }
 
-.scene {
+/* ---- the dive ---- */
+
+.dive {
   position: relative;
-  height: calc(1130 * var(--u));
-  overflow: clip;
+  z-index: 2;
+  height: 270svh;
+}
+
+.view {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  container-type: size;
+  background: linear-gradient(var(--surface), var(--deep));
+  pointer-events: auto;
+}
+
+.sea {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* it ends in the colour of what follows */
+.shade {
+  position: absolute;
+  inset: 58% 0 0;
+  background: var(--deep);
+  mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.6) 60%, #000);
+  transition: background-color 2s;
+  opacity: var(--captions, 1);
+  pointer-events: none;
+}
+
+.line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100svh;
+  overflow: visible;
+  opacity: 0;
+}
+
+.line path {
+  fill: none;
+  stroke: rgba(235, 255, 255, 0.85);
+  stroke-width: 3;
+}
+
+.line path + path {
+  stroke: rgba(190, 240, 240, 0.28);
+  stroke-width: 14;
 }
 
 .copy {
   position: absolute;
-  top: calc(84 * var(--u));
-  right: clamp(20px, 6vw, 120px);
+  top: 9%;
+  right: 5%;
   left: 51.5%;
-  font-size: clamp(17px, calc(20 * var(--u)), 24px);
+  font-size: clamp(17px, 1.4cqw, 25px);
+  opacity: var(--title, 1);
+  transform: translateY(calc((1 - var(--title, 1)) * 40px));
 }
 
 .copy h2 {
-  margin-bottom: 18px;
-  font: 700 clamp(38px, 5.2vw, 84px) / 0.98 var(--font-title), system-ui, sans-serif;
+  margin-bottom: 0.25em;
+  font: 700 clamp(34px, min(5.2cqw, 9cqh), 100px) / 0.98 var(--font-title), system-ui, sans-serif;
   font-stretch: 114%;
   letter-spacing: -0.04em;
   text-wrap: balance;
@@ -60,299 +114,43 @@
   max-width: 25em;
 }
 
-/* ---- the two rocks ---- */
-
-.home,
-.cloud {
-  position: absolute;
-  aspect-ratio: 7 / 9;
-}
-
-.home {
-  top: 0;
-  left: calc(36 * var(--u));
-  width: calc(680 * var(--u));
-}
-
-.cloud {
-  top: calc(474 * var(--u));
-  right: 0;
-  width: calc(500 * var(--u));
-}
-
-.rocks {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-/* it still shines, but far away */
-.city {
-  transition: filter 1.2s;
-}
-
-[data-cut] .city {
-  filter: brightness(0.62);
-}
-
-/* the light of the city, above its roofs */
-.haze {
-  position: absolute;
-  inset: 0 -12% 26%;
-  background: radial-gradient(closest-side, rgba(140, 214, 255, 0.42), rgba(140, 214, 255, 0));
-}
-
-.window {
-  fill: #c4ebff;
-}
-
-.window[data-blinks] {
-  animation: blink 9s steps(1) infinite;
-}
-
-@keyframes blink {
-  0% { opacity: 1; }
-  60% { opacity: 0.1; }
-}
-
-.mast {
-  stroke: #2c5a75;
-  stroke-width: 4;
-}
-
-/* ---- the two lights on the first rock ---- */
-
-.card {
-  position: absolute;
-  bottom: calc(100% - 100% * 578 / 900);
-  left: 8%;
-  width: 62%;
-  height: 27.5%;
-}
-
-.lantern {
-  position: absolute;
-  z-index: 1;
-  bottom: calc(100% - 100% * 578 / 900 + var(--tall, 24%) - 6px);
-  left: 39%;
-  width: 8.4%;
-  transform: translateX(-50%);
-}
-
-.lampLight {
-  position: absolute;
-  top: 35%;
-  left: 82%;
-}
-
-.bulb {
-  fill: #e3f6ff;
-}
-
-.cone {
-  fill: rgba(190, 232, 255, 0.24);
-}
-
-[data-cut] .bulb {
-  fill: #29424f;
-}
-
-[data-cut] :is(.cone, .bulb) {
-  animation: fail 0.7s steps(1);
-}
-
-[data-cut] .cone {
-  opacity: 0;
-}
-
-/* it flickers before it goes out */
-@keyframes fail {
-  0% { opacity: 0.2; }
-  20% { opacity: 1; }
-  45% { opacity: 0.1; }
-  65% { opacity: 0.8; }
-}
-
-.night {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(rgba(3, 17, 29, 0), rgba(3, 17, 29, 0.72) 22% 78%, rgba(3, 17, 29, 0));
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 1.2s;
-}
-
-[data-cut] .night {
-  opacity: 1;
-}
-
-.sea {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.water {
-  position: sticky;
-  top: 0;
-  display: block;
-  width: 100%;
-  height: 100svh;
-  pointer-events: none;
-}
-
 .caption {
   position: absolute;
-  top: 66%;
-  left: 18%;
-  width: 58%;
+  top: 82%;
+  left: 15%;
+  font-size: clamp(16px, 1.3cqw, 23px);
+  opacity: var(--captions, 1);
+}
+
+.caption + .caption {
+  left: 51.5%;
 }
 
 .caption p {
-  margin-top: 8px;
-  text-wrap: balance;
-  font-size: clamp(16px, calc(19 * var(--u)), 23px);
+  max-width: 19em;
+  margin-top: 6px;
 }
 
-.cloud .caption {
-  top: 65.5%;
-  left: 22%;
-  width: 60%;
-}
-
-.cloud .caption p {
-  font-size: clamp(15px, calc(17 * var(--u)), 21px);
-}
-
-/* ---- the cable ---- */
-
-.cable {
+.view button {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.cable[data-kind="narrow"] {
-  display: none;
-}
-
-.cable path {
-  fill: none;
-}
-
-.cable .crab path[fill] {
-  fill: revert-layer;
-}
-
-.wire {
-  stroke: #0c2331;
-  stroke-width: 11;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.shine {
-  stroke: #4f7f92;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  transform: translateY(-2.5px);
-}
-
-.half {
-  transition: transform 1.5s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-
-[data-cut] .half[data-side="left"] {
-  transform: rotate(28deg);
-}
-
-[data-cut] .half[data-side="right"] {
-  transform: rotate(-88deg);
-}
-
-.pulses {
-  filter: drop-shadow(0 0 7px rgba(255, 240, 190, 0.9));
-  transition: opacity 0.15s;
-}
-
-[data-cut] .pulses {
-  opacity: 0;
-}
-
-.spark path {
-  stroke: #fff3c4;
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-
-.spark {
-  opacity: 0;
-}
-
-[data-cut] .spark {
-  animation: spark 0.5s ease-out;
-}
-
-@keyframes spark {
-  from { opacity: 1; transform: scale(0.4); }
-  to { opacity: 0; transform: scale(2); }
-}
-
-.crab {
-  transition: transform 2.4s cubic-bezier(0.3, 0, 0.3, 1);
-}
-
-[data-cut] .crab {
-  transform: translateY(14px) rotate(-5deg);
-}
-
-.crab .legs {
-  fill: none;
-  stroke: #b8442a;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.claw {
-  transform-origin: 26px -14px;
-  animation: claw 2.6s ease-in-out infinite alternate;
-}
-
-[data-cut] .claw {
-  animation: cheer 0.45s ease-in-out infinite alternate;
-}
-
-@keyframes claw {
-  from { transform: rotate(6deg); }
-  to { transform: rotate(-9deg); }
-}
-
-@keyframes cheer {
-  from { transform: rotate(-8deg); }
-  to { transform: rotate(-38deg); }
-}
-
-.link button {
-  position: absolute;
-  top: calc(850 * var(--u));
-  left: calc(790 * var(--u));
+  right: 5%;
+  bottom: 6%;
   min-height: 50px;
-  padding: 0 24px;
+  padding: 0 1.35em;
   color: #12222e;
   background: #fff;
+  font-size: clamp(17px, 1.25cqw, 22px);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transform: translateX(-50%);
+  opacity: var(--captions, 1);
 }
 
-.link button:hover {
+.dive:not([data-arrived]) button {
+  pointer-events: none;
+}
+
+.view button:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -371,9 +169,25 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 32px clamp(28px, 5vw, 80px);
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 10px clamp(20px, 8.3vw, 160px) 0;
+  padding: 40px max(clamp(20px, 8.3vw, 160px), calc(50vw - 640px)) 120px;
+  pointer-events: auto;
+}
+
+.why {
+  background: var(--deep);
+  transition: background-color 2s;
+}
+
+/* like the sky of the hero */
+[data-night] .shade,
+[data-night] + .why {
+  background-color: #0e3349;
+}
+
+/* without the Internet, only the card gives light */
+[data-offline] .shade,
+[data-offline] + .why {
+  background-color: #0a2c3f;
 }
 
 .root .reasons p {
@@ -381,84 +195,89 @@
   margin-top: 8px;
 }
 
-@media (max-width: 760px) {
-  .root {
-    padding-bottom: 90px;
+@media (min-width: 801px) and (max-width: 1250px) {
+  .caption {
+    top: 78%;
+    left: 5%;
   }
 
-  .scene {
-    display: grid;
-    grid-template-columns: 100%;
-    height: auto;
-    overflow: clip;
+  .caption + .caption p {
+    max-width: 12.5em;
+  }
+}
+
+@media (max-width: 800px) {
+  .copy {
+    top: 20px;
+    right: 20px;
+    left: 20px;
+    font-size: 16px;
+  }
+
+  /* the rock is behind the words */
+  .view::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 62%;
+    background: linear-gradient(rgba(5, 36, 52, 0.8), rgba(5, 36, 52, 0));
+    opacity: var(--title, 1);
+    pointer-events: none;
   }
 
   .copy {
-    position: relative;
-    inset: auto;
-    grid-area: 1 / 1;
-    padding: 44px 20px 26px;
-    font-size: 18px;
-  }
-
-  .home,
-  .cloud {
-    position: relative;
-    inset: auto;
-    width: 108vw;
-    margin-left: -4vw;
-  }
-
-  .home {
-    grid-area: 2 / 1;
-    margin-top: -26vw;
-  }
-
-  .link {
-    position: relative;
-    grid-area: 3 / 1;
     z-index: 1;
-    height: 76vw;
-    margin-top: -8vw;
   }
 
-  .cloud {
-    grid-area: 4 / 1;
-    margin-top: -14vw;
-    margin-bottom: 20px;
+  .caption {
+    top: auto;
+    bottom: 84px;
+    left: 20px;
+    width: 43%;
+    height: 106px;
+    font-size: 15px;
+    line-height: 1.3;
   }
 
-  .caption,
-  .cloud .caption {
-    top: 66%;
-    left: 21%;
-    width: 60%;
+  .caption + .caption {
+    left: 52%;
   }
 
-  [data-cut] .cable[data-kind="narrow"] .half[data-side="right"] {
-    transform: translateY(40px) rotate(-12deg);
+  .root .caption h3 {
+    font-size: 19px;
   }
 
-  .caption p,
-  .cloud .caption p {
-    font-size: 17px;
-  }
-
-  .cable[data-kind="wide"] {
-    display: none;
-  }
-
-  .cable[data-kind="narrow"] {
-    display: block;
-  }
-
-  .link button {
-    top: 46vw;
-    left: 52vw;
+  .view button {
+    right: 20px;
+    bottom: 20px;
+    left: 20px;
   }
 
   .root .reasons {
     grid-template-columns: 1fr;
     gap: 24px;
+    padding: 40px 20px 90px;
+  }
+}
+
+/* a phone on its side */
+@media (min-width: 801px) and (max-height: 560px) {
+  .copy {
+    font-size: 15px;
+  }
+
+  .caption {
+    top: 71%;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .caption + .caption p {
+    max-width: 11em;
+  }
+
+  .view button {
+    min-height: 44px;
+    font-size: 15px;
   }
 }
