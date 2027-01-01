@@ -339,6 +339,420 @@
               }
             ]
           },
+          "layout_6b3c41d0c100": {
+            "display": "block",
+            "key": "layout_6b3c41d0c100",
+            "label": "IA locale, sous le hero",
+            "max": "1",
+            "min": "",
+            "name": "local_ai_intro",
+            "sub_fields": [
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "What is local AI?",
+                "graphql_description": "",
+                "graphql_field_name": "title",
+                "graphql_non_null": 0,
+                "instructions": "En anglais.",
+                "key": "field_6b3c41d0c101",
+                "label": "Titre",
+                "maxlength": "",
+                "name": "title",
+                "placeholder": "",
+                "prepend": "",
+                "required": 1,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "Most AI assistants run on the servers of a company. Local AI does the same work at home: you download a model once, and the graphics card of your PC runs it.",
+                "graphql_description": "",
+                "graphql_field_name": "text",
+                "graphql_non_null": 0,
+                "instructions": "En anglais.",
+                "key": "field_6b3c41d0c102",
+                "label": "Texte",
+                "maxlength": "",
+                "name": "text",
+                "new_lines": "",
+                "placeholder": "",
+                "required": 0,
+                "rows": 3,
+                "show_in_graphql": 1,
+                "type": "textarea",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "allow_in_bindings": 0,
+                "aria-label": "",
+                "bidirectional": 0,
+                "bidirectional_target": [],
+                "conditional_logic": 0,
+                "elements": "",
+                "filters": [
+                  "search"
+                ],
+                "graphql_connection_type": "one_to_many",
+                "graphql_description": "",
+                "graphql_field_name": "card",
+                "graphql_non_null": 0,
+                "instructions": "Posée sous l'île, avec le phare dessus. Sa fiche doit avoir un modèle 3D.",
+                "key": "field_6b3c41d0c103",
+                "label": "Carte graphique",
+                "max": 1,
+                "min": 1,
+                "name": "card",
+                "post_status": [
+                  "publish"
+                ],
+                "post_type": [
+                  "component"
+                ],
+                "required": 1,
+                "return_format": "id",
+                "show_in_graphql": 1,
+                "taxonomy": [
+                  "component_category:gpu"
+                ],
+                "type": "relationship",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "aria-label": "",
+                "conditional_logic": 0,
+                "graphql_capability": "",
+                "graphql_description": "",
+                "graphql_field_name": "local",
+                "graphql_non_null": 0,
+                "instructions": "",
+                "key": "field_6b3c41d0c104",
+                "label": "Sur le PC",
+                "layout": "block",
+                "name": "local",
+                "required": 0,
+                "show_in_graphql": 1,
+                "sub_fields": [
+                  {
+                    "append": "",
+                    "aria-label": "",
+                    "conditional_logic": 0,
+                    "default_value": "On your PC",
+                    "graphql_description": "",
+                    "graphql_field_name": "title",
+                    "graphql_non_null": 0,
+                    "instructions": "",
+                    "key": "field_6b3c41d0c105",
+                    "label": "Titre",
+                    "maxlength": "",
+                    "name": "title",
+                    "placeholder": "",
+                    "prepend": "",
+                    "required": 1,
+                    "show_in_graphql": 1,
+                    "type": "text",
+                    "wrapper": {
+                      "class": "",
+                      "id": "",
+                      "width": ""
+                    }
+                  },
+                  {
+                    "aria-label": "",
+                    "conditional_logic": 0,
+                    "default_value": "Your graphics card writes the answer. Your questions stay with you.",
+                    "graphql_description": "",
+                    "graphql_field_name": "text",
+                    "graphql_non_null": 0,
+                    "instructions": "",
+                    "key": "field_6b3c41d0c106",
+                    "label": "Texte",
+                    "maxlength": "",
+                    "name": "text",
+                    "new_lines": "",
+                    "placeholder": "",
+                    "required": 0,
+                    "rows": 2,
+                    "show_in_graphql": 1,
+                    "type": "textarea",
+                    "wrapper": {
+                      "class": "",
+                      "id": "",
+                      "width": ""
+                    }
+                  },
+                  {
+                    "aria-label": "",
+                    "conditional_logic": 0,
+                    "default_value": "Still answering. It does not need the Internet.",
+                    "graphql_description": "",
+                    "graphql_field_name": "after",
+                    "graphql_non_null": 0,
+                    "instructions": "Remplace le texte une fois Internet coupé.",
+                    "key": "field_6b3c41d0c107",
+                    "label": "Texte sans Internet",
+                    "maxlength": "",
+                    "name": "after",
+                    "new_lines": "",
+                    "placeholder": "",
+                    "required": 0,
+                    "rows": 2,
+                    "show_in_graphql": 1,
+                    "type": "textarea",
+                    "wrapper": {
+                      "class": "",
+                      "id": "",
+                      "width": ""
+                    }
+                  }
+                ],
+                "type": "group",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "aria-label": "",
+                "conditional_logic": 0,
+                "graphql_capability": "",
+                "graphql_description": "",
+                "graphql_field_name": "cloud",
+                "graphql_non_null": 0,
+                "instructions": "",
+                "key": "field_6b3c41d0c108",
+                "label": "Dans le cloud",
+                "layout": "block",
+                "name": "cloud",
+                "required": 0,
+                "show_in_graphql": 1,
+                "sub_fields": [
+                  {
+                    "append": "",
+                    "aria-label": "",
+                    "conditional_logic": 0,
+                    "default_value": "In the cloud",
+                    "graphql_description": "",
+                    "graphql_field_name": "title",
+                    "graphql_non_null": 0,
+                    "instructions": "",
+                    "key": "field_6b3c41d0c109",
+                    "label": "Titre",
+                    "maxlength": "",
+                    "name": "title",
+                    "placeholder": "",
+                    "prepend": "",
+                    "required": 1,
+                    "show_in_graphql": 1,
+                    "type": "text",
+                    "wrapper": {
+                      "class": "",
+                      "id": "",
+                      "width": ""
+                    }
+                  },
+                  {
+                    "aria-label": "",
+                    "conditional_logic": 0,
+                    "default_value": "Your question goes to a data center, and the answer comes back.",
+                    "graphql_description": "",
+                    "graphql_field_name": "text",
+                    "graphql_non_null": 0,
+                    "instructions": "",
+                    "key": "field_6b3c41d0c110",
+                    "label": "Texte",
+                    "maxlength": "",
+                    "name": "text",
+                    "new_lines": "",
+                    "placeholder": "",
+                    "required": 0,
+                    "rows": 2,
+                    "show_in_graphql": 1,
+                    "type": "textarea",
+                    "wrapper": {
+                      "class": "",
+                      "id": "",
+                      "width": ""
+                    }
+                  },
+                  {
+                    "aria-label": "",
+                    "conditional_logic": 0,
+                    "default_value": "No connection, no answer.",
+                    "graphql_description": "",
+                    "graphql_field_name": "after",
+                    "graphql_non_null": 0,
+                    "instructions": "Remplace le texte une fois Internet coupé.",
+                    "key": "field_6b3c41d0c111",
+                    "label": "Texte sans Internet",
+                    "maxlength": "",
+                    "name": "after",
+                    "new_lines": "",
+                    "placeholder": "",
+                    "required": 0,
+                    "rows": 2,
+                    "show_in_graphql": 1,
+                    "type": "textarea",
+                    "wrapper": {
+                      "class": "",
+                      "id": "",
+                      "width": ""
+                    }
+                  }
+                ],
+                "type": "group",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "Turn off the Internet",
+                "graphql_description": "",
+                "graphql_field_name": "offLabel",
+                "graphql_non_null": 0,
+                "instructions": "",
+                "key": "field_6b3c41d0c112",
+                "label": "Bouton pour couper Internet",
+                "maxlength": "",
+                "name": "off_label",
+                "placeholder": "",
+                "prepend": "",
+                "required": 1,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "append": "",
+                "aria-label": "",
+                "conditional_logic": 0,
+                "default_value": "Turn the Internet back on",
+                "graphql_description": "",
+                "graphql_field_name": "onLabel",
+                "graphql_non_null": 0,
+                "instructions": "",
+                "key": "field_6b3c41d0c113",
+                "label": "Bouton pour remettre Internet",
+                "maxlength": "",
+                "name": "on_label",
+                "placeholder": "",
+                "prepend": "",
+                "required": 1,
+                "show_in_graphql": 1,
+                "type": "text",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                }
+              },
+              {
+                "aria-label": "",
+                "conditional_logic": 0,
+                "graphql_capability": "",
+                "graphql_description": "",
+                "graphql_field_name": "reasons",
+                "graphql_non_null": 0,
+                "instructions": "Sous la scène, trois au maximum. En anglais.",
+                "key": "field_6b3c41d0c114",
+                "label": "Raisons",
+                "layout": "block",
+                "name": "reasons",
+                "required": 0,
+                "show_in_graphql": 1,
+                "sub_fields": [
+                  {
+                    "append": "",
+                    "aria-label": "",
+                    "conditional_logic": 0,
+                    "default_value": "",
+                    "graphql_description": "",
+                    "graphql_field_name": "title",
+                    "graphql_non_null": 0,
+                    "instructions": "",
+                    "key": "field_6b3c41d0c115",
+                    "label": "Titre",
+                    "maxlength": "",
+                    "name": "title",
+                    "placeholder": "",
+                    "prepend": "",
+                    "required": 1,
+                    "show_in_graphql": 1,
+                    "type": "text",
+                    "wrapper": {
+                      "class": "",
+                      "id": "",
+                      "width": ""
+                    },
+                    "parent_repeater": "field_6b3c41d0c114"
+                  },
+                  {
+                    "aria-label": "",
+                    "conditional_logic": 0,
+                    "default_value": "",
+                    "graphql_description": "",
+                    "graphql_field_name": "text",
+                    "graphql_non_null": 0,
+                    "instructions": "",
+                    "key": "field_6b3c41d0c116",
+                    "label": "Texte",
+                    "maxlength": "",
+                    "name": "text",
+                    "new_lines": "",
+                    "placeholder": "",
+                    "required": 0,
+                    "rows": 2,
+                    "show_in_graphql": 1,
+                    "type": "textarea",
+                    "wrapper": {
+                      "class": "",
+                      "id": "",
+                      "width": ""
+                    },
+                    "parent_repeater": "field_6b3c41d0c114"
+                  }
+                ],
+                "type": "repeater",
+                "wrapper": {
+                  "class": "",
+                  "id": "",
+                  "width": ""
+                },
+                "min": 0,
+                "max": 3,
+                "collapsed": "",
+                "button_label": "Ajouter une raison",
+                "rows_per_page": 20,
+                "pagination": 0
+              }
+            ]
+          },
           "layout_6b3c41d0a100": {
             "display": "block",
             "key": "layout_6b3c41d0a100",
