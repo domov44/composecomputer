@@ -130,6 +130,12 @@ function outline(id: string) {
   };
 }
 
+/** One of these drawings, outside of the list. */
+export function Outline({ id }: { id: string }) {
+  const { viewBox, paths } = outline(id);
+  return <svg viewBox={viewBox}>{paths.map((d) => <path key={d} d={d} pathLength={1} />)}</svg>;
+}
+
 /** A line drawing of each kind of part, posed like its 3D models. The pictures of `Catalog.tsx` refer to them, so that each one is in the page only once. */
 export default function Outlines({ steps }: { steps: string[] }) {
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useCurtain } from "@/components/curtain/Curtain";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { cluster } from "@/lib/cluster";
 import type { Measure } from "@/lib/specSheet";
@@ -9,7 +9,7 @@ import styles from "./Part.module.css";
 
 /** Every part of the category on one line. A lone circle opens the page of its part, a numbered one opens the list of its parts. */
 export default function Scale({ slug, label, scale: { low, high, points } }: { slug: string; label: string; scale: NonNullable<Measure["scale"]> }) {
-  const router = useRouter();
+  const visit = useCurtain();
   const root = useRef<HTMLDivElement>(null), line = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), list = useRef<HTMLUListElement>(null);
   const [width, setWidth] = useState(440);
   const clusters = useMemo(() => cluster(points, width, slug), [points, width, slug]);
@@ -51,7 +51,7 @@ export default function Scale({ slug, label, scale: { low, high, points } }: { s
     if (near.points.length > 1) {
       const { top, bottom } = line.current!.getBoundingClientRect();
       setOpened(opened?.index === seen ? null : { index: seen, above: top > innerHeight - bottom });
-    } else if (near.points[0].slug !== slug) router.push(`/components/${near.points[0].slug}`);
+    } else if (near.points[0].slug !== slug) visit(`/components/${near.points[0].slug}`);
   }
   function key(event: KeyboardEvent) {
     const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
