@@ -112,6 +112,7 @@ mkdir -p <dossier de travail>/site
 rsync -a --exclude .next --exclude node_modules --exclude model3d --exclude .git ./ <dossier de travail>/site/
 cp -Rc node_modules <dossier de travail>/site/
 cd <dossier de travail>/site && npx next build
+rm -rf .next/cache/fetch-cache   # réponses de WordPress gardées 5 minutes, sans les brouillons. À refaire après chaque changement de drafts.json
 DRAFTS=<dossier de travail>/drafts.json NODE_OPTIONS="--import $PWD/.agents/skills/add-pc-parts/scripts/drafts.mjs" npx next start -p 3105
 ```
 
@@ -131,7 +132,7 @@ Le serveur de l'utilisateur tourne souvent sur le port 3000. Arrête tes serveur
 
 Réponds court et en français : les pièces avec leur prix et leur source, ce qu'elles donnent dans un PC complet, les limites que le visiteur verra (avertissement, pièce qui manque), ce que tu n'as pas pu vérifier. Demande ensuite s'il faut faire le commit, la pull request et la publication.
 
-Une fiche publiée apparaît aussitôt sur le site. Si le code a changé, attends donc qu'il soit en ligne :
+Une fiche publiée apparaît sur le site en 5 minutes environ, à la deuxième visite. Si le code a changé, attends donc qu'il soit en ligne :
 
 ```js
 await wp.publish("amd-epyc-7532", "silverstone-rm44");   // la dernière publiée passe en tête de sa liste
