@@ -22,7 +22,7 @@ npm run build
 | `app/page.tsx` | Accueil : les blocs WordPress |
 | `app/build/page.tsx` | Page `/build` : le configurateur. Les anciens liens `/?config=…` y sont redirigés (`next.config.ts`) |
 | `app/components/` | Liste et fiche des composants |
-| `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D, et avec `lit` les ventilateurs s'allument. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
+| `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D, et avec `lit` les ventilateurs s'allument. `Outlines.tsx` donne le dessin au trait de chaque catégorie, montré en attendant la 3D, avec la pose de `components/configurator/stands.ts`. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
 | `app/api/revalidate/` | Appelée par WordPress quand son contenu change : vide d'un coup le cache de toutes ses réponses |
 | `app/api/wordpress-media/` | Relais pour les GLB, limité aux fichiers envoyés sur notre WordPress |
 | `components/adapter/componentAdapter.tsx` | Associe chaque bloc WordPress à son composant React |
@@ -55,7 +55,7 @@ WordPress est la seule source des données : aucune pièce, aucun prix, aucune c
 - Les textes des fiches (description, notes, détails) s'affichent sur le site : écris-les en anglais.
 - Un champ vide reste possible partout. Le site doit marcher sans, et ne jamais inventer de valeur.
 
-Le site garde les réponses de WordPress 5 minutes (`lib/fetchAPI.ts`), et l'accueil est une page statique refaite au même rythme. La première visite après ce délai voit encore l'ancienne version et lance la mise à jour. Le thème WordPress peut raccourcir ce délai : à chaque enregistrement, il appelle `/api/revalidate`, et la mise à jour part dès la visite suivante. Si WordPress ne répond plus, le site garde sa dernière bonne réponse, mais `npm run build` échoue.
+Le site garde les réponses de WordPress 5 minutes (`lib/fetchAPI.ts`), et l'accueil, `/components` et les fiches sont des pages statiques refaites au même rythme. Une fiche est créée à sa première visite, pas à la compilation, pour ne pas envoyer trop de requêtes d'un coup à WordPress. `/build` reste dynamique, car elle lit la config dans l'URL. La première visite après ce délai voit encore l'ancienne version et lance la mise à jour. Le thème WordPress peut raccourcir ce délai : à chaque enregistrement, il appelle `/api/revalidate`, et la mise à jour part dès la visite suivante. Si WordPress ne répond plus, le site garde sa dernière bonne réponse, mais `npm run build` échoue.
 
 Le WordPress est celui du site en ligne : toute modification d'une fiche y apparaît en quelques minutes. Ne change rien dedans sans demande de l'utilisateur, et donne la source des caractéristiques et des prix que tu saisis.
 
@@ -104,7 +104,7 @@ Les valeurs viennent de Hugging Face : le `config.json` du modèle et la taille 
 ## Ajouter quelque chose
 
 - **Une pièce, un serveur** : suis `.agents/skills/add-pc-parts/SKILL.md`, de la recherche à la publication. Ses scripts remplissent les fiches et essaient les brouillons. Aucun code à écrire si la catégorie est déjà gérée.
-- **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`). `RACK_VIEWS` a deux séries de vues : `flat` pour un rack de moins de 2U, `tall` au-dessus. Le site choisit avec la hauteur de la fiche.
+- **Une catégorie visible en 3D** : ajoute-la dans `STEPS` (`lib/configurator.ts`) si elle n'y est pas, puis dans `MOUNTS`, `VIEWS` et `RACK_VIEWS` (`scene.ts`). Ajoute aussi sa pose dans `stands.ts` et son dessin dans `Outlines.tsx`, sinon elle prend une boîte neutre. `RACK_VIEWS` a deux séries de vues : `flat` pour un rack de moins de 2U, `tall` au-dessus. Le site choisit avec la hauteur de la fiche.
 - **Une règle de compatibilité** : ajoute une entrée dans `RULES`, et un test. Si une donnée manque, la règle renvoie `undefined`, pas une erreur.
 - **Un champ WordPress** : ajoute-le dans la requête et dans le type de `lib/requests/`, puis dans `toPart`. Pour la fiche du composant, ajoute seulement une ligne dans `lib/specSheet.ts` : la requête en est tirée.
 - **Un bloc de page** : crée le composant, ajoute sa mise en page dans `wordpress/acf/blocks.json`, son fragment GraphQL et son cas dans `componentAdapter.tsx`. Importe `blocks.json` dans WordPress avant de mettre le code en ligne : une requête qui nomme un bloc inconnu est refusée en entier, et la page ne s'affiche plus.

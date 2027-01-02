@@ -14,6 +14,14 @@ import { formatDate, formatPrice, KINDS, leadOf, toDimensions, toMeasures, toShe
 
 type Props = PageProps<"/components/[slug]">;
 
+// seconds, as in lib/fetchAPI.ts: Next.js only reads a literal here
+export const revalidate = 300;
+
+/** Each page is made on its first visit, then kept: making them all at once would send WordPress a request per part, and its host blocks Vercel when there are too many. */
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const component = await getComponentBySlug((await params).slug);
   return {

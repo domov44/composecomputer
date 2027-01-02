@@ -1,26 +1,8 @@
 import * as T from "three";
 import type { Library, Model } from "./models";
 import { createSketch, type Sketch } from "./sketch";
+import { standOf, type Stand } from "./stands";
 
-export type Stand = { span: number; tilt: number; turn: number; upright?: boolean };
-
-/*
- * How each part poses, in degrees. `span` is the width of the picture in metres: the parts of a step share it, so a
- * small graphics card looks small next to a big one.
- */
-const STANDS: Record<string, Stand> = {
-  case: { span: 0.5, tilt: 18, turn: 52 },
-  motherboard: { span: 0.36, tilt: 6, turn: -24, upright: true },
-  cpu: { span: 0.06, tilt: -12, turn: -24 },
-  ram: { span: 0.15, tilt: 8, turn: -24 },
-  "pcie-switch": { span: 0.45, tilt: 50, turn: -18 },
-  gpu: { span: 0.34, tilt: 14, turn: -28 },
-  psu: { span: 0.24, tilt: 24, turn: 215 },
-};
-const RACK: Stand = { span: 0.5, tilt: 34, turn: 40 };
-const OTHER: Stand = { span: 0, tilt: 20, turn: 35 };
-/** A server case is flat: it shows its top. */
-export const standOf = (step: string, { x, y }: T.Vector3) => (step === "case" && y < x / 2 ? RACK : STANDS[step] ?? OTHER);
 const RADIANS = Math.PI / 180;
 /* a long lens, like a product photo */
 const LENS = 14;
@@ -90,7 +72,7 @@ export function createPictures({ root, renderer, scene, library, signal, wake, p
   async function add(canvas: HTMLCanvasElement, wait: number) {
     const { model: src = "", step = "", look = "" } = canvas.dataset;
     const picture: Picture = {
-      canvas, src, look, stand: OTHER, model: null, sketch: null, size: new T.Vector3(),
+      canvas, src, look, stand: standOf("", centre), model: null, sketch: null, size: new T.Vector3(),
       yaw: look ? 0 : 1.1, goal: 0, wait, stale: false, spin: 0,
     };
     pictures.set(canvas, picture);

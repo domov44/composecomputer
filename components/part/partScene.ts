@@ -3,7 +3,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { Dimension } from "@/lib/specSheet";
 import { createDots } from "../configurator/dots";
 import { createLibrary, dispose, type Model } from "../configurator/models";
-import { standOf } from "../configurator/pictures";
+import { standOf } from "../configurator/stands";
 import { createSketch } from "../configurator/sketch";
 
 /** What the page tells about the part: the object, its drawing with its sizes, then its performance, at night. */
