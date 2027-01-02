@@ -45,4 +45,5 @@ export default async function Page() {
   );
 }
 
-export const dynamic = 'force-dynamic';
+// seconds, as in lib/fetchAPI.ts: Next.js only reads a literal here
+export const revalidate = 300;

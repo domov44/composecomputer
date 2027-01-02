@@ -12,7 +12,7 @@ npm run lint
 npm run build
 ```
 
-- `.env.local` doit contenir `NEXT_PUBLIC_WORDPRESS_API_URL`, l'adresse GraphQL de WordPress. `WORDPRESS_AUTH_REFRESH_TOKEN` est facultatif. Ces fichiers ne se commitent pas.
+- `.env.local` doit contenir `NEXT_PUBLIC_WORDPRESS_API_URL`, l'adresse GraphQL de WordPress. `WORDPRESS_AUTH_REFRESH_TOKEN` est facultatif, comme `REVALIDATE_SECRET`, le secret que WordPress envoie à `/api/revalidate`. Ces fichiers ne se commitent pas.
 - `npm run lint` signale déjà des `any` dans les anciens fichiers (`app/components/`, `lib/requests/`). N'en ajoute pas.
 
 ## Où se trouve quoi
@@ -23,6 +23,7 @@ npm run build
 | `app/build/page.tsx` | Page `/build` : le configurateur. Les anciens liens `/?config=…` y sont redirigés (`next.config.ts`) |
 | `app/components/` | Liste et fiche des composants |
 | `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D, et avec `lit` les ventilateurs s'allument. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
+| `app/api/revalidate/` | Appelée par WordPress quand son contenu change : vide d'un coup le cache de toutes ses réponses |
 | `app/api/wordpress-media/` | Relais pour les GLB, limité aux fichiers envoyés sur notre WordPress |
 | `components/adapter/componentAdapter.tsx` | Associe chaque bloc WordPress à son composant React |
 | `components/block/` | Les blocs de page |
@@ -54,7 +55,9 @@ WordPress est la seule source des données : aucune pièce, aucun prix, aucune c
 - Les textes des fiches (description, notes, détails) s'affichent sur le site : écris-les en anglais.
 - Un champ vide reste possible partout. Le site doit marcher sans, et ne jamais inventer de valeur.
 
-Le WordPress est celui du site en ligne : toute modification d'une fiche est visible aussitôt. Ne change rien dedans sans demande de l'utilisateur, et donne la source des caractéristiques et des prix que tu saisis.
+Le site garde les réponses de WordPress 5 minutes (`lib/fetchAPI.ts`), et l'accueil est une page statique refaite au même rythme. La première visite après ce délai voit encore l'ancienne version et lance la mise à jour. Le thème WordPress peut raccourcir ce délai : à chaque enregistrement, il appelle `/api/revalidate`, et la mise à jour part dès la visite suivante. Si WordPress ne répond plus, le site garde sa dernière bonne réponse, mais `npm run build` échoue.
+
+Le WordPress est celui du site en ligne : toute modification d'une fiche y apparaît en quelques minutes. Ne change rien dedans sans demande de l'utilisateur, et donne la source des caractéristiques et des prix que tu saisis.
 
 ### Quantités
 
