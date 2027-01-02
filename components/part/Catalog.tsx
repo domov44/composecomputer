@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { mediaUrl } from "@/components/configurator/Picture";
 import type { Part, Step } from "@/lib/configurator";
 import { ALL, compare, isFiltered, keeps, type Chosen } from "@/lib/shelf";
@@ -48,10 +48,27 @@ function sorted(parts: Part[], order: Order) {
   return [...parts].sort((a, b) => (order === "name" ? a.name.localeCompare(b.name, "en", { numeric: true }) : compare(a, b, order)));
 }
 
+/** The part in 3D, over a line drawing of its kind until it is there. The drawings come from `Outlines.tsx`. */
+function Picture({ step, part }: { step: string; part: Part }) {
+  return (
+    <span className={styles.picture}>
+      <canvas data-model={mediaUrl(part.model!)} data-step={step} aria-hidden />
+      <svg aria-hidden><use href={`#outline-${step === "case" && part.rack ? "rack" : step}`} /></svg>
+    </span>
+  );
+}
+
+/* the page is static: only the browser knows the address */
+const noChange = () => () => {};
+const typeInAddress = () => new URLSearchParams(window.location.search).get("type");
+
 /** Every part of the site. The ones at the top share the same scale, and choose the category. */
-export default function Catalog({ steps, initial }: { steps: Step[]; initial: string | null }) {
+export default function Catalog({ steps }: { steps: Step[] }) {
   const root = useRef<HTMLDivElement>(null), backdrop = useRef<HTMLCanvasElement>(null), list = useRef<HTMLDivElement>(null);
-  const [kind, setKind] = useState(steps.some(({ id }) => id === initial) ? initial : null);
+  const linked = useSyncExternalStore(noChange, typeInAddress, () => null);
+  /* undefined until the visitor chooses */
+  const [picked, setPicked] = useState<string | null>();
+  const kind = picked !== undefined ? picked : steps.some(({ id }) => id === linked) ? linked : null;
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("newest");
   const [chosen, setChosen] = useState<Chosen>({});
@@ -66,7 +83,7 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
   }, []);
 
   function choose(id: string | null) {
-    setKind(id);
+    setPicked(id);
     setChosen({});
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("type", id);
@@ -101,7 +118,7 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
           {columns.map((column) => <div key={column[0].step.id}>{column.map(({ step, part, room: [width, height] }) => (
             <button key={step.id} type="button" data-part={part.slug} aria-pressed={kind === step.id} onClick={() => choose(kind === step.id ? null : step.id)}
               style={{ "--width": width, "--height": height } as CSSProperties}>
-              <canvas data-model={mediaUrl(part.model!)} data-step={step.id} aria-hidden />
+              <Picture step={step.id} part={part} />
               <span>{severalOf(step)} <small>{step.parts.length}</small></span>
             </button>
           ))}</div>)}
@@ -135,7 +152,7 @@ export default function Catalog({ steps, initial }: { steps: Step[]; initial: st
               {parts.map((part) => (
                 <li key={part.slug}>
                   <Link href={`/components/${part.slug}`} data-part={part.slug} prefetch={false}>
-                    {part.model ? <canvas data-model={mediaUrl(part.model)} data-step={step.id} aria-hidden /> : <span className={styles.blank} />}
+                    {part.model ? <Picture step={step.id} part={part} /> : <span className={styles.blank} />}
                     <strong>{part.name}</strong>
                     <small>{figuresOf(step.id, part)}</small>
                     <span>{priceOf(part)}</span>
