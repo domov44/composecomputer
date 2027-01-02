@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Catalog from "@/components/part/Catalog";
+import Outlines from "@/components/part/Outlines";
 import styles from "@/components/part/Part.module.css";
 import { toSteps } from "@/lib/configurator";
 import { archivo, sofia } from "@/lib/fonts";
@@ -11,11 +12,15 @@ export const metadata: Metadata = {
   description: "Every part of the site in 3D: cases, motherboards, processors, memory, graphics cards and power supplies.",
 };
 
-export default async function ComponentsPage({ searchParams }: PageProps<"/components">) {
-  const [components, { type }] = await Promise.all([getBuildComponents(), searchParams]);
+// seconds, as in lib/fetchAPI.ts: Next.js only reads a literal here
+export const revalidate = 300;
+
+export default async function ComponentsPage() {
+  const steps = toSteps(await getBuildComponents());
   return (
     <main className={`${styles.root} ${archivo.variable} ${sofia.variable}`}>
-      <Catalog steps={toSteps(components)} initial={typeof type === "string" ? type : null} />
+      <Outlines steps={steps.map(({ id }) => id)} />
+      <Catalog steps={steps} />
       <footer className={styles.end}>
         <p>Ready to put them together?</p>
         <Link className={styles.primary} href="/build">Make your build</Link>
