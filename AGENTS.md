@@ -23,6 +23,7 @@ npm run build
 | `app/build/page.tsx` | Page `/build` : le configurateur. Les anciens liens `/?config=…` y sont redirigés (`next.config.ts`) |
 | `app/components/` | Liste et fiche des composants |
 | `components/part/` | Liste et fiche d'un composant. `Catalog.tsx` est la liste, avec ses étagères à la même échelle (`COLUMNS`, `ROOM`), et `gallery.ts` dessine ses pièces en 3D, et avec `lit` les ventilateurs s'allument. `Outlines.tsx` donne le dessin au trait de chaque catégorie, montré en attendant la 3D, avec la pose de `components/configurator/stands.ts`. `partScene.ts` est sa scène 3D : la pièce, son dessin coté, puis la nuit, au fil du défilement |
+| `components/curtain/` | Transition de page : un rideau en trois pans se ferme au clic sur un lien interne, et s'ouvre quand la page suivante est prête. Il écoute tous les liens de la page : rien à ajouter sur un nouveau `<Link>`. Pour changer de page sans lien, utilise `useCurtain()` au lieu de `router.push` |
 | `app/api/revalidate/` | Appelée par WordPress quand son contenu change : vide d'un coup le cache de toutes ses réponses |
 | `app/api/wordpress-media/` | Relais pour les GLB, limité aux fichiers envoyés sur notre WordPress |
 | `components/adapter/componentAdapter.tsx` | Associe chaque bloc WordPress à son composant React |

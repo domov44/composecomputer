@@ -1,0 +1,53 @@
+.curtain {
+  --fall: 0.5s;
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  /* until the last panel is up */
+  transition: visibility 0s 0.7s;
+}
+
+.curtain[data-closed] {
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.curtain > div {
+  --delay: calc(var(--index) * 70ms);
+  display: grid;
+  place-items: center;
+  /* no gap between two panels when the width is not a multiple of three */
+  margin-right: -1px;
+  background: #0d2233;
+  transform: translateY(-101%);
+  transition: transform var(--fall) var(--delay) cubic-bezier(0.65, 0, 0.2, 1);
+}
+
+.curtain[data-closed] > div {
+  transform: none;
+}
+
+.curtain svg {
+  width: 58%;
+  max-height: 46%;
+  overflow: visible;
+  fill: none;
+  stroke: #f1f0ec;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  /* wiped once it is out of sight */
+  transition: stroke-dashoffset 0s 0.7s;
+}
+
+.curtain[data-closed] svg {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.4s calc(0.12s + var(--delay)) ease-out;
+}
